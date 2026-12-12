@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.crystalmc.carsclient">
+    <permission android:name="com.crystalmc.carsclient.permission.USTAWIENIA" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.crystalmc.carsclient.permission.USTAWIENIA"/>
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
+    <!-- ekran Wersje: "Odinstaluj" (ACTION_DELETE) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <!-- tylko do odczytu ZIP podanego jako file:// (np. ZArchiver); od Androida 13 bez znaczenia -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <queries>
+        <package android:name="com.gameloft.android.ANMP.GloftCAHM"/>
+        <package android:name="com.gameloft.android.ANMP.GloftC110"/>
+        <package android:name="moe.shizuku.privileged.api"/>
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="mailto"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND"/>
+            <data android:mimeType="*/*"/>
+        </intent>
+    </queries>
+    <application android:name=".Awaria" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true" android:supportsRtl="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".SettingsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".AdvancedActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".ZapisyActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".WersjeActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".EkranActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".DebugActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".KopieActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <provider android:name=".PlikiDostawca" android:authorities="com.crystalmc.carsclient.pliki"
+            android:exported="false" android:grantUriPermissions="true"/>
+        <!-- Shizuku (kopiowanie zapisu z oficjalnej gry); wlaczone tylko na Androidzie 7+ (res/values-v24) -->
+        <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="com.crystalmc.carsclient.shizuku"
+            android:multiprocess="false" android:enabled="@bool/shizuku" android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/>
+    </application>
+</manifest>

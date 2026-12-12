@@ -1,0 +1,246 @@
+package com.crystalmc.carsclient;
+
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Wersje gry: 1.3.4d (64-bit i 32-bit, z latka YTCrystalMC "Ver. 12") + starsze wersje (wkrotce).
+ * Linki do pobrania beda dodane po wydaniu aplikacji. Tu tez odinstalowanie (z propozycja kopii zapisu).
+ */
+public final class WersjeActivity extends Baza {
+    /** Numer latki YTCrystalMC w wersjach do pobrania. */
+    static final int LATKA_DOSTEPNA = 12;
+
+    /** {ikona, nazwa wersji, bity (0 = wkrotce)} */
+    private static final Object[][] LISTA = {
+            {R.drawable.w134, "1.3.4d", 64},
+            {R.drawable.w134, "1.3.4d", 32},
+            {R.drawable.w130, "1.3.0v", 0},
+            {R.drawable.w122, "1.2.2b", 0},
+            {R.drawable.w121, "1.2.1b", 0},
+            {R.drawable.w110, "1.1.0g", 64},
+            {R.drawable.w110, "1.1.0g", 32},
+            {R.drawable.w101, "1.0.1g", 0},
+            {R.drawable.w100, "1.0.0h", 0},
+    };
+
+    @Override
+    protected int zakladka() {
+        return WERSJE;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        zbuduj();
+        Statystyki.odswiez(this, new Runnable() {   // odswieza tez numer latki zainstalowanej gry
+            @Override
+            public void run() {
+                zbuduj();
+            }
+        });
+    }
+
+    @Override
+    protected void przebuduj() {
+        zbuduj();
+    }
+
+    private void zbuduj() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout kor = new LinearLayout(this);
+        kor.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        kor.addView(Ui.naglowek(this, t("nav_versions"), t("versions_sub")));
+
+        int kolumny = poziomo() ? 4 : 2;
+        LinearLayout siatka = new LinearLayout(this);
+        siatka.setOrientation(LinearLayout.VERTICAL);
+        siatka.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));
+        LinearLayout rzad = null;
+        java.util.List<Object[]> lista = widoczne();
+        for (int i = 0; i < lista.size(); i++) {
+            if (i % kolumny == 0) {
+                rzad = new LinearLayout(this);
+                rzad.setOrientation(LinearLayout.HORIZONTAL);
+                rzad.setBaselineAligned(false);
+                siatka.addView(rzad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            View k = karta((Integer) lista.get(i)[0], (String) lista.get(i)[1], (Integer) lista.get(i)[2]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            int m = Ui.dp(this, 5);
+            lp.setMargins(m, m, m, m);
+            rzad.addView(k, lp);
+        }
+        int reszta = lista.size() % kolumny;
+        if (reszta != 0) for (int i = reszta; i < kolumny; i++) {
+            View pusty = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);   // 1 px zapadal caly rzad
+            lp.setMargins(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
+            rzad.addView(pusty, lp);
+        }
+        kor.addView(siatka);
+        setContentView(sv);
+        wyrownaj(siatka);
+    }
+
+    /** Karty w rzedzie rowne najwyzszej (MATCH_PARENT w rzedzie WRAP_CONTENT zapadal drugi rzad do zera). */
+    private static void wyrownaj(final LinearLayout siatka) {
+        siatka.post(new Runnable() {
+            @Override
+            public void run() {
+                for (int r = 0; r < siatka.getChildCount(); r++) {
+                    LinearLayout rzad = (LinearLayout) siatka.getChildAt(r);
+                    int max = 0;
+                    for (int i = 0; i < rzad.getChildCount(); i++) max = Math.max(max, rzad.getChildAt(i).getHeight());
+                    for (int i = 0; i < rzad.getChildCount(); i++) {
+                        View k = rzad.getChildAt(i);
+                        if (k instanceof LinearLayout && k.getHeight() < max) k.setMinimumHeight(max);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Karty do pokazania. Domyslnie jedna na wersje: zainstalowana (z jej bitami), a gdy jej nie ma - zalecana dla telefonu
+     * (32-bit bez emulatora, gdy telefon ja obsluguje). Ustawienie "Pokazuj inne wersje 32/64-bit" pokazuje wszystkie.
+     */
+    private java.util.List<Object[]> widoczne() {
+        java.util.ArrayList<Object[]> w = new java.util.ArrayList<>();
+        boolean wszystkie = Gra.wszystkieBity(this);
+        for (Object[] e : LISTA) {
+            int bity = (Integer) e[2];
+            if (bity == 0 || wszystkie) {
+                w.add(e);
+                continue;
+            }
+            String nazwa = (String) e[1];
+            String pakiet = Gra.pakietWersji(this, nazwa);
+            int zainst = pakiet != null ? Gra.bity(this, pakiet) : 0;
+            int pokaz = zainst == 32 || zainst == 64 ? zainst : Gra.bityZalecane();
+            if (bity == pokaz) w.add(e);
+        }
+        return w;
+    }
+
+    private View karta(int ikona, final String nazwa, int bity) {
+        boolean dostepna = bity > 0;
+        final String pakiet = Gra.pakietWersji(this, nazwa);
+        boolean zainst = dostepna && pakiet != null && Gra.bity(this, pakiet) == bity;
+        boolean oficjalna = zainst && getPackageManager().checkSignatures(getPackageName(), pakiet) != android.content.pm.PackageManager.SIGNATURE_MATCH;
+
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setGravity(Gravity.CENTER_HORIZONTAL);
+        k.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
+        k.setBackground(Ui.ksztalt(this, zainst ? Ui.KARTA_WYB : Ui.KARTA, 14, zainst ? Ui.AKCENT : Ui.OBRYS, zainst ? 2f : 1));
+        if (!dostepna) k.setAlpha(0.55f);
+
+        ImageView ik = new ImageView(this);
+        ik.setImageResource(ikona);
+        ik.setBackground(Ui.ksztalt(this, 0x00000000, 12, 0, 0));
+        ik.setClipToOutline(true);
+        k.addView(ik, new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58)));
+        TextView n = Ui.tekst(this, "Cars " + nazwa, 15, Ui.BIALY, true);
+        n.setGravity(Gravity.CENTER);
+        n.setPadding(0, Ui.dp(this, 8), 0, 0);
+        k.addView(n);
+        int nrW = Gra.nrWersji(nazwa);
+        TextView akt = Ui.tekst(this, nrW < 0 || Gra.AKTUALIZACJE[nrW].length() == 0 ? " " : Gra.AKTUALIZACJE[nrW], 11.5f, Ui.SZARY, false);
+        akt.setGravity(Gravity.CENTER);
+        k.addView(akt);
+
+        LinearLayout chipy = new LinearLayout(this);
+        chipy.setGravity(Gravity.CENTER);
+        chipy.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 8));
+        if (dostepna) {
+            chipy.addView(Ui.chip(this, bity + "-bit", bity == Gra.bityZalecane()));
+            View o = new View(this);
+            chipy.addView(o, new LinearLayout.LayoutParams(Ui.dp(this, 5), 1));
+            int latka = zainst && !oficjalna ? Gra.ustawieniaAplikacji(this).getInt(Gra.P110.equals(pakiet) ? "latka_110" : "latka", 0) : LATKA_DOSTEPNA;
+            if (!oficjalna) chipy.addView(Ui.chip(this, latka > 0 ? "Ver. " + latka : "YTCrystalMC", false));
+        } else {
+            chipy.addView(Ui.chip(this, t("soon"), false));
+        }
+        k.addView(chipy);
+
+        TextView stan;
+        if (zainst) {
+            stan = Ui.tekst(this, "✓ " + t(oficjalna ? "official_ver" : "installed"), 12, Ui.AKCENT, true);
+        } else if (dostepna && bity == Gra.bityZalecane()) {
+            stan = Ui.tekst(this, "★ " + t("recommended"), 12, Ui.SZARY, false);
+        } else {
+            stan = Ui.tekst(this, " ", 12, Ui.SZARY, false);
+        }
+        stan.setGravity(Gravity.CENTER);
+        stan.setPadding(0, 0, 0, Ui.dp(this, 8));
+        k.addView(stan);
+
+        View odstep = new View(this);
+        k.addView(odstep, new LinearLayout.LayoutParams(1, 0, 1));
+        TextView b;
+        if (zainst) {
+            b = Ui.przycisk(this, t("uninstall"), false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    odinstaluj(pakiet, nazwa);
+                }
+            });
+        } else if (dostepna) {
+            boolean moze = Gra.mozna(bity);
+            b = Ui.przycisk(this, t("download_btn"), true, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Ui.info(WersjeActivity.this, t("downloads_soon"));
+                }
+            });
+            if (!moze) b.setAlpha(0.5f);
+        } else {
+            b = Ui.przycisk(this, t("soon"), false, null);
+            b.setEnabled(false);
+        }
+        k.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return k;
+    }
+
+    /** Najpierw propozycja kopii zapisu, potem systemowe odinstalowanie. */
+    private void odinstaluj(final String pakiet, String nazwa) {
+        // kopia i zapisy dotycza gry wybranej na Starcie - przelaczamy sie na odinstalowywana
+        Gra.wybrana = nazwa;
+        Gra.wczytaj(this);
+        final int st = Gra.stan(this);
+        new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle(t("uninstall") + " – Cars " + nazwa)
+                .setMessage(t("uninstall_q"))
+                .setPositiveButton(t("backup_first"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        if (st == Gra.OK) startActivity(new Intent(WersjeActivity.this, KopieActivity.class));
+                        else Baza.idz(WersjeActivity.this, ZAPISY);
+                    }
+                })
+                .setNeutralButton(t("uninstall"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pakiet)));
+                        } catch (Throwable e) {
+                            Ui.komunikat(WersjeActivity.this, String.valueOf(e));
+                        }
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
+    }
+}

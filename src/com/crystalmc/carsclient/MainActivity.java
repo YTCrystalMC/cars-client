@@ -1,0 +1,495 @@
+package com.crystalmc.carsclient;
+
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.text.NumberFormat;
+import java.util.Locale;
+
+/** Start: przycisk "Uruchom gre" z lista wersji, Twoj zapis (poziom/monety/diamenty), nowosci. */
+public final class MainActivity extends Baza {
+    private LinearLayout kartaZapisu;
+    private ImageView strzalka;
+    private PopupWindow lista;
+    private int pokazanaWersja = -1;   // ktorej wersji zdjecie jest na karcie (do plynnej zmiany)
+
+    @Override
+    protected int zakladka() {
+        return START;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (b == null) zGry(getIntent());
+        Gra.ustawPakiet(this);
+        Statystyki.wczytaj(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        zGry(i);
+    }
+
+    /** Przycisk "Cars Client" w grze 1.1.0g podaje swoj pakiet - od razu wybieramy te wersje. */
+    private static void zGry(Intent i) {
+        String p = null;
+        try {
+            p = i.getStringExtra("cfal_gra");
+        } catch (Throwable ignored) {
+        }
+        if (Gra.P110.equals(p)) Gra.wybrana = Gra.W110;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        odswiez();
+        powitanie();
+    }
+
+    private void odswiez() {
+        Gra.wczytaj(this);
+        zbuduj();
+        final int t0 = Gra.tryb, w0 = Gra.wysokosc;
+        Gra.synchronizuj(this, new Runnable() {
+            @Override
+            public void run() {
+                if (Gra.tryb != t0 || Gra.wysokosc != w0) wypelnijZapis();
+                Awaria.sprawdz(MainActivity.this);
+            }
+        });
+        Statystyki.odswiez(this, new Runnable() {
+            @Override
+            public void run() {
+                wypelnijZapis();
+            }
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (lista != null) lista.dismiss();
+    }
+
+    @Override
+    protected void przebuduj() {
+        if (lista != null) lista.dismiss();
+        zbuduj();
+    }
+
+    private void zbuduj() {
+        boolean poz = poziomo();
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        LinearLayout kor = new LinearLayout(this);
+        kor.setOrientation(poz ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        int m = Ui.dp(this, 12);
+        kor.setPadding(m, m, m, m);
+        sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View hero = hero(poz);
+        LinearLayout nowosci = nowosci();
+        LinearLayout prawa = new LinearLayout(this);
+        prawa.setOrientation(LinearLayout.VERTICAL);
+        kartaZapisu = new LinearLayout(this);
+        kartaZapisu.setOrientation(LinearLayout.VERTICAL);
+        kartaZapisu.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        kartaZapisu.setBackground(Ui.ksztalt(this, Ui.KARTA, 14, Ui.OBRYS, 1));
+        prawa.addView(kartaZapisu);
+        wypelnijZapis();
+        int st = Gra.stan(this);
+        if (st == Gra.OK) {
+            LinearLayout kop = Ui.wiersz(this, "💾", t("backup_now"), t("before_play"), new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, KopieActivity.class));
+                }
+            });
+            ((LinearLayout.LayoutParams) kop.getLayoutParams()).topMargin = Ui.dp(this, 10);
+            prawa.addView(kop);
+        } else if (st == Gra.OFICJALNA) {
+            TextView of = Ui.tekst(this, "ℹ  " + t("official_hint"), 13, Ui.OSTRZ_TEKST, false);
+            of.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            of.setBackground(Ui.klikalny(this, Ui.ksztalt(this, Ui.OSTRZ_TLO, 14, Ui.ZLOTY, 1.5f), 14));
+            of.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Baza.idz(MainActivity.this, ZAPISY);
+                }
+            });
+            LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            op.topMargin = Ui.dp(this, 10);
+            prawa.addView(of, op);
+        }
+        TextView stopka = Ui.tekst(this, "Made by YTCrystalMC", 11, Ui.CIEMNOSZARY, false);
+        stopka.setGravity(Gravity.CENTER);
+        stopka.setPadding(0, Ui.dp(this, 12), 0, 0);
+
+        if (poz) {
+            LinearLayout lewa = new LinearLayout(this);
+            lewa.setOrientation(LinearLayout.VERTICAL);
+            lewa.addView(hero);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 112));
+            np.topMargin = Ui.dp(this, 10);
+            lewa.addView(nowosci, np);
+            kor.addView(lewa, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            prawa.addView(stopka);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(Ui.dp(this, 214), ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.setMarginStart(Ui.dp(this, 12));
+            kor.addView(prawa, pp);
+        } else {
+            kor.addView(hero);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.topMargin = Ui.dp(this, 12);
+            kor.addView(prawa, pp);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 118));
+            np.topMargin = Ui.dp(this, 12);
+            kor.addView(nowosci, np);
+            kor.addView(stopka);
+        }
+        setContentView(sv);
+    }
+
+    // ---------- duza karta z przyciskiem Start ----------
+
+    private View hero(boolean poz) {
+        FrameLayout h = new FrameLayout(this);
+        GradientDrawable tlo = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1C2733, 0xFF2A1717});
+        tlo.setCornerRadius(Ui.dp(this, 16));
+        h.setBackground(tlo);
+        h.setClipToOutline(true);
+        // zdjecie zalezne od wersji wybranej w liscie pod strzalka; przy zmianie przenika z poprzedniego
+        final int wer = Gra.wybranaWersja(this);
+        if (pokazanaWersja >= 0 && Gra.TLA_WERSJI[pokazanaWersja] != Gra.TLA_WERSJI[wer]) h.addView(zdjecie(pokazanaWersja), Ui.pelny());
+        ImageView obraz = zdjecie(wer);
+        h.addView(obraz, Ui.pelny());
+        if (pokazanaWersja >= 0 && pokazanaWersja != wer) {
+            obraz.setAlpha(0f);
+            obraz.animate().alpha(1f).setDuration(600).start();
+        }
+        pokazanaWersja = wer;
+        View cien = new View(this);
+        cien.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xA0000000, 0x00000000, 0x00000000}));
+        h.addView(cien, Ui.pelny());
+        // stala wysokosc: pionowa kreska (View z MATCH_PARENT) inaczej rozciaga przycisk na cala karte
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));   // na dole - zeby nie zaslaniac zdjecia
+        h.addView(przyciskStart(), sp);
+        h.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, poz ? 196 : 210)));
+        return h;
+    }
+
+    private ImageView zdjecie(int wer) {
+        ImageView o = new ImageView(this);
+        o.setImageResource(Gra.TLA_WERSJI[wer]);
+        o.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        return o;
+    }
+
+    /** Wybrana w liscie wersja, ktorej jeszcze nie ma (nie jest zainstalowana ani do pobrania). */
+    private boolean wkrotce() {
+        int wer = Gra.wybranaWersja(this);
+        return !Gra.wydana(wer) && !Gra.WERSJE[wer].equals(Gra.wersjaGry(this));
+    }
+
+    private View przyciskStart() {
+        final boolean wkrotce = wkrotce();
+        final int st = Gra.stan(this);
+        final boolean jest = st != Gra.BRAK_GRY;
+        final LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.HORIZONTAL);
+        p.setMinimumWidth(Ui.dp(this, 290));
+        p.setBackground(Ui.ksztalt(this, wkrotce ? Ui.mieszaj(Ui.AKCENT, 0xFF50545E, 0.75f) : Ui.AKCENT, 14, 0, 0));
+        p.setElevation(Ui.dp(this, 6));
+
+        LinearLayout glowny = new LinearLayout(this);
+        glowny.setGravity(Gravity.CENTER_VERTICAL);
+        glowny.setPaddingRelative(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        glowny.setBackground(Ui.klikalny(this, Ui.ksztalt(this, 0x00000000, 14, 0, 0), 14));
+        ImageView ik = new ImageView(this);
+        if (wkrotce) ik.setImageResource(Gra.IKONY_WERSJI[Gra.wybranaWersja(this)]);
+        else ik.setImageDrawable(ikonaGry());
+        ik.setBackground(Ui.ksztalt(this, 0x33000000, 10, 0, 0));
+        ik.setClipToOutline(true);
+        glowny.addView(ik, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        LinearLayout kol = new LinearLayout(this);
+        kol.setOrientation(LinearLayout.VERTICAL);
+        kol.setPaddingRelative(Ui.dp(this, 12), 0, 0, 0);
+        TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : jest ? "launch" : "download_btn"), 20, Ui.NA_AKCENCIE, true);
+        tyt.setLetterSpacing(0.04f);
+        kol.addView(tyt);
+        TextView pod = Ui.tekst(this, wkrotce ? "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)] : opisWersji(), 12, 0xE6FFFFFF, false);
+        kol.addView(pod);
+        glowny.addView(kol);
+        glowny.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (wkrotce) {
+                    Ui.komunikat(MainActivity.this, t("soon"));
+                } else if (!jest) {
+                    Baza.idz(MainActivity.this, WERSJE);
+                } else if (st == Gra.OFICJALNA) {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(Gra.PAKIET);
+                    if (i != null) startActivity(i);
+                } else {
+                    Gra.uruchom(MainActivity.this);
+                }
+            }
+        });
+        p.addView(glowny, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        View linia = new View(this);
+        linia.setBackgroundColor(0x40FFFFFF);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(this, 1)), ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.setMargins(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        p.addView(linia, lp);
+
+        FrameLayout strz = new FrameLayout(this);
+        strz.setBackground(Ui.klikalny(this, Ui.ksztalt(this, 0x00000000, 14, 0, 0), 14));
+        strzalka = new ImageView(this);
+        strzalka.setImageResource(R.drawable.ic_strzalka);
+        strzalka.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.NA_AKCENCIE));
+        strz.addView(strzalka, new FrameLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30), Gravity.CENTER));
+        strz.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pokazListe(p);
+            }
+        });
+        p.addView(strz, new LinearLayout.LayoutParams(Ui.dp(this, 46), ViewGroup.LayoutParams.MATCH_PARENT));
+        return p;
+    }
+
+    private Drawable ikonaGry() {
+        try {
+            if (Gra.zainstalowana(this)) return getPackageManager().getApplicationIcon(Gra.PAKIET);
+        } catch (Throwable ignored) {
+        }
+        return getResources().getDrawable(Gra.IKONY_WERSJI[Gra.wybranaWersja(this)], null);
+    }
+
+    private String opisWersji() {
+        String w = Gra.wersjaGry(this);
+        if (w == null) {
+            return "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)] + " · " + Gra.bityZalecane() + "-bit";
+        }
+        int b = Gra.bity(this);
+        String s = "Cars " + w + (b > 0 ? " · " + b + "-bit" : "");
+        if (Gra.stan(this) == Gra.OFICJALNA) s += " · " + t("official_ver");
+        return s;
+    }
+
+    /** Lista pod strzalka: zainstalowana wersja + "Zarzadzaj wersjami...". */
+    private void pokazListe(View przy) {
+        if (lista != null && lista.isShowing()) {
+            lista.dismiss();
+            return;
+        }
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        l.setBackground(Ui.ksztalt(this, Ui.KARTA, 12, Ui.OBRYS, 1));
+        ScrollView przewijanie = new ScrollView(this);
+        LinearLayout wersje = new LinearLayout(this);
+        wersje.setOrientation(LinearLayout.VERTICAL);
+        przewijanie.addView(wersje);
+        int wyb = Gra.wybranaWersja(this);
+        for (int i = 0; i < Gra.WERSJE.length; i++) {
+            final int nr = i;
+            String pakiet = Gra.pakietWersji(this, Gra.WERSJE[i]);
+            boolean jest = pakiet != null;
+            LinearLayout w = new LinearLayout(this);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            w.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+            w.setBackground(Ui.klikalny(this, Ui.ksztalt(this, i == wyb ? Ui.KARTA_WYB : 0x00000000, 9, 0, 0), 9));
+            ImageView ik = new ImageView(this);
+            ik.setImageResource(Gra.IKONY_WERSJI[i]);
+            ik.setBackground(Ui.ksztalt(this, 0x00000000, 7, 0, 0));
+            ik.setClipToOutline(true);
+            w.addView(ik, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+            LinearLayout k = new LinearLayout(this);
+            k.setOrientation(LinearLayout.VERTICAL);
+            k.setPaddingRelative(Ui.dp(this, 10), 0, Ui.dp(this, 8), 0);
+            k.addView(Ui.tekst(this, "Cars " + Gra.WERSJE[i], 14, Ui.BIALY, true));
+            int b = jest ? Gra.bity(this, pakiet) : 0;
+            String stan = jest ? (b > 0 ? b + "-bit · " : "") + t("installed") : Gra.wydana(i) ? "" : t("soon");
+            String opis = Gra.AKTUALIZACJE[i] + (Gra.AKTUALIZACJE[i].length() > 0 && stan.length() > 0 ? " · " : "") + stan;
+            k.addView(Ui.tekst(this, opis, 11.5f, Ui.CIEMNOSZARY, false));
+            w.addView(k, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (i == wyb) w.addView(Ui.tekst(this, "✓", 16, Ui.AKCENT, true));
+            w.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    lista.dismiss();
+                    Gra.wybrana = Gra.WERSJE[nr];
+                    odswiez();
+                }
+            });
+            wersje.addView(w);
+        }
+        l.addView(przewijanie, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        View linia = new View(this);
+        linia.setBackgroundColor(Ui.OBRYS);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1)));
+        lp.setMargins(0, Ui.dp(this, 4), 0, Ui.dp(this, 2));
+        l.addView(linia, lp);
+        TextView zarz = Ui.tekst(this, t("manage_versions"), 13, Ui.SZARY, false);
+        zarz.setGravity(Gravity.CENTER);
+        zarz.setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 7));
+        zarz.setBackground(Ui.klikalny(this, Ui.ksztalt(this, 0x00000000, 9, 0, 0), 9));
+        zarz.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                lista.dismiss();
+                Baza.idz(MainActivity.this, WERSJE);
+            }
+        });
+        l.addView(zarz);
+        l.setLayoutDirection(Teksty.rtl(Gra.jezyk) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+
+        // wysokosc: cala lista, a gdy sie nie miesci (poziomo) - ile jest miejsca, reszta przewijana
+        wersje.measure(View.MeasureSpec.makeMeasureSpec(przy.getWidth(), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        int wys = wersje.getMeasuredHeight() + Ui.dp(this, 68);
+        wys = Math.min(wys, new PopupWindow(this).getMaxAvailableHeight(przy, Ui.dp(this, 6)) - Ui.dp(this, 12));
+        lista = new PopupWindow(l, przy.getWidth(), wys, true);
+        lista.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        lista.setElevation(Ui.dp(this, 10));
+        lista.setOutsideTouchable(true);
+        lista.setOnDismissListener(new PopupWindow.OnDismissListener() {
+            @Override
+            public void onDismiss() {
+                if (strzalka != null) strzalka.animate().rotation(0f).setDuration(180).start();
+            }
+        });
+        strzalka.animate().rotation(180f).setDuration(180).start();
+        lista.showAsDropDown(przy, 0, Ui.dp(this, 6));
+    }
+
+    // ---------- Twoj zapis ----------
+
+    private void wypelnijZapis() {
+        if (kartaZapisu == null) return;
+        LinearLayout k = kartaZapisu;
+        k.removeAllViews();
+        LinearLayout g = new LinearLayout(this);
+        g.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = Ui.tekst(this, t("your_save"), 11.5f, Ui.SZARY, true);
+        n.setLetterSpacing(0.06f);
+        g.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        String w = Gra.wersjaGry(this);
+        if (w != null) g.addView(Ui.tekst(this, w, 11.5f, Ui.CIEMNOSZARY, false));
+        k.addView(g);
+        int st = Gra.stan(this);
+        if (st == Gra.OK && Statystyki.sa()) {
+            NumberFormat nf = NumberFormat.getIntegerInstance(Locale.forLanguageTag(Gra.jezyk));
+            k.addView(stat("★", Ui.POZIOM_TLO, Ui.POZIOM_ZNAK, String.format(t("level"), nf.format(Statystyki.poziom))));
+            k.addView(stat("$", Ui.MONETY_TLO, 0xFFFFFFFF, nf.format(Statystyki.monety)));
+            k.addView(stat("◆", Ui.DIAMENTY_TLO, 0xFFFFFFFF, nf.format(Statystyki.diamenty)));
+        } else {
+            TextView h = Ui.tekst(this, t(st == Gra.OFICJALNA ? "save_official" : "save_hint"), 13, Ui.SZARY, false);
+            h.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+            k.addView(h);
+        }
+        if (st == Gra.OK) {
+            LinearLayout chipy = new LinearLayout(this);
+            chipy.setPadding(0, Ui.dp(this, 8), 0, 0);
+            String tryb = Gra.wysokosc > 0 ? Gra.wysokosc + "p" : t(Gra.tryb == 0 ? "classic" : "full");
+            chipy.addView(Ui.chip(this, tryb, true));
+            chipy.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Baza.idz(MainActivity.this, EKRAN);
+                }
+            });
+            k.addView(chipy);
+        }
+    }
+
+    private View stat(String znak, int tlo, int kolor, String tekst) {
+        LinearLayout w = Ui.stat(this, znak, tlo, kolor, tekst, 24, 16);
+        w.setPadding(0, Ui.dp(this, 7), 0, 0);
+        return w;
+    }
+
+    // ---------- nowosci ----------
+
+    private LinearLayout nowosci() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.addView(kafelek(0xFF1E3C72, 0xFF2A5298, t("news1_t"), t("news1_d"), true));
+        r.addView(kafelek(0xFF8E2DE2, 0xFF4A00E0, t("news2_t"), t("news2_d"), true));
+        View ostatni = kafelek(0xFFC0392B, 0xFF8E44AD, t("news3_t"), t("news3_d"), false);
+        ((LinearLayout.LayoutParams) ostatni.getLayoutParams()).setMarginEnd(0);
+        r.addView(ostatni);
+        return r;
+    }
+
+    private View kafelek(int k1, int k2, String tytul, String opis, boolean nowe) {
+        FrameLayout f = new FrameLayout(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{k1, k2});
+        g.setCornerRadius(Ui.dp(this, 14));
+        f.setBackground(Ui.klikalny(this, g, 14));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.BOTTOM);
+        l.setPadding(Ui.dp(this, 11), Ui.dp(this, 8), Ui.dp(this, 11), Ui.dp(this, 9));
+        TextView tt = Ui.tekst(this, tytul, 13.5f, 0xFFFFFFFF, true);
+        tt.setMaxLines(2);
+        l.addView(tt);
+        TextView ot = Ui.tekst(this, opis, 11, 0xD0FFFFFF, false);
+        ot.setMaxLines(2);
+        l.addView(ot);
+        // LATKA: tresc nowosci jeszcze do dokonczenia (prosba YTCrystalMC)
+        TextView dd = Ui.tekst(this, t("todo"), 9.5f, 0xFFFFFFFF, true);
+        dd.setPadding(Ui.dp(this, 6), Ui.dp(this, 1), Ui.dp(this, 6), Ui.dp(this, 1));
+        dd.setBackground(Ui.ksztalt(this, 0x40000000, 6, 0x60FFFFFF, 1));
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dp.topMargin = Ui.dp(this, 5);
+        l.addView(dd, dp);
+        f.addView(l, Ui.pelny());
+        if (nowe) {
+            View kropka = new View(this);
+            kropka.setBackground(Ui.ksztalt(this, 0xFF2ECC71, 5, 0, 0));
+            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9), Gravity.TOP | Gravity.START);
+            kp.setMargins(Ui.dp(this, 9), Ui.dp(this, 9), Ui.dp(this, 9), 0);
+            f.addView(kropka, kp);
+        }
+        f.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Ui.komunikat(MainActivity.this, t("todo"));
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.setMarginEnd(Ui.dp(this, 8));
+        f.setLayoutParams(lp);
+        return f;
+    }
+
+    // ---------- pierwsze uruchomienie ----------
+
+    private void powitanie() {
+        if (Gra.ustawieniaAplikacji(this).getBoolean("powitanie", false)) return;
+        Gra.ustawieniaAplikacji(this).edit().putBoolean("powitanie", true).apply();
+        new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle("Cars Client")
+                .setMessage(t("welcome"))
+                .setPositiveButton("OK", null)
+                .show();
+    }
+}
