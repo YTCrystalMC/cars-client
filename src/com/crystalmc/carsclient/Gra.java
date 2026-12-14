@@ -80,7 +80,7 @@ final class Gra {
         return P110.equals(pakiet) ? nazwa + "_110" : nazwa;
     }
 
-    private static boolean jest(Context c, String pakiet) {
+    static boolean jest(Context c, String pakiet) {
         return wersja(c, pakiet) != null;
     }
 
@@ -185,12 +185,13 @@ final class Gra {
         return prefs(c).getBoolean("wszystkie_bity", false);
     }
 
+    /** 1.0.0h = 1.0.1g i 1.2.2b = 1.2.1b (wg wlasciciela Discorda CFAL, 14.12) - usuniete z listy. */
     /** Wersje gry do wyboru na karcie Start (od najnowszej): nazwa, aktualizacja, ikona, zdjecie w tle karty. */
-    static final String[] WERSJE = {"1.3.4d", "1.3.0v", "1.2.2b", "1.2.1b", "1.1.0g", "1.0.1g", "1.0.0h"};
-    static final String[] AKTUALIZACJE = {"Neon Racing Update", "Neon Racing Update", "ICE Update", "ICE Update", "Christmas Update", "", ""};
-    static final int[] IKONY_WERSJI = {R.drawable.w134, R.drawable.w130, R.drawable.w122, R.drawable.w121, R.drawable.w110, R.drawable.w101, R.drawable.w100};
-    static final int[] TLA_WERSJI = {R.drawable.tlo_tokio, R.drawable.tlo_tokio, R.drawable.tlo_lod, R.drawable.tlo_lod, R.drawable.tlo_swieta,
-            R.drawable.tlo_jasne, R.drawable.tlo_jasne};
+    static final String[] WERSJE = {"1.3.4d", "1.3.0v", "1.2.1b", "1.1.0g", "1.0.1g"};
+    static final String[] AKTUALIZACJE = {"Neon Racing Update", "Amazon Version", "ICE Update", "Christmas Update", "Initial Release"};
+    static final int[] IKONY_WERSJI = {R.drawable.w134, R.drawable.w130, R.drawable.w121, R.drawable.w110, R.drawable.w101};
+    static final int[] TLA_WERSJI = {R.drawable.tlo_tokio, R.drawable.tlo_tokio, R.drawable.tlo_lod, R.drawable.tlo_swieta,
+            R.drawable.tlo_jasne};
 
     static int nrWersji(String nazwa) {
         for (int i = 0; i < WERSJE.length; i++) if (WERSJE[i].equals(nazwa)) return i;

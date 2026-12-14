@@ -36,6 +36,15 @@ public final class MainActivity extends Baza {
         if (b == null) zGry(getIntent());
         Gra.ustawPakiet(this);
         Statystyki.wczytaj(this);
+        if (b == null) {
+            Aktualizacje.przyStarcie(this);              // GitHub: nowa wersja Clienta -> okno
+            Pobieranie.wczytajListe(new Runnable() {     // R2: lista gier -> ewentualnie "AKTUALIZUJ" na Starcie
+                @Override
+                public void run() {
+                    if (!isFinishing()) przebuduj();
+                }
+            });
+        }
     }
 
     @Override
@@ -211,6 +220,7 @@ public final class MainActivity extends Baza {
         final boolean wkrotce = wkrotce();
         final int st = Gra.stan(this);
         final boolean jest = st != Gra.BRAK_GRY;
+        final org.json.JSONObject akt = wkrotce ? null : Pobieranie.aktualizacjaGry(this);
         final LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.HORIZONTAL);
         p.setMinimumWidth(Ui.dp(this, 290));
@@ -230,10 +240,12 @@ public final class MainActivity extends Baza {
         LinearLayout kol = new LinearLayout(this);
         kol.setOrientation(LinearLayout.VERTICAL);
         kol.setPaddingRelative(Ui.dp(this, 12), 0, 0, 0);
-        TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : jest ? "launch" : "download_btn"), 20, Ui.NA_AKCENCIE, true);
+        TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : akt != null ? "update_launch" : jest ? "launch" : "download_btn"), 20, Ui.NA_AKCENCIE, true);
         tyt.setLetterSpacing(0.04f);
         kol.addView(tyt);
-        TextView pod = Ui.tekst(this, wkrotce ? "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)] : opisWersji(), 12, 0xE6FFFFFF, false);
+        TextView pod = Ui.tekst(this, wkrotce ? "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)]
+                : akt != null ? "Cars " + Gra.wersjaGry(this) + " · Ver. " + Gra.ustawieniaAplikacji(this).getInt(Gra.klucz("latka"), 0)
+                + " → " + akt.optInt("latka") : opisWersji(), 12, 0xE6FFFFFF, false);
         kol.addView(pod);
         glowny.addView(kol);
         glowny.setOnClickListener(new View.OnClickListener() {
@@ -241,6 +253,8 @@ public final class MainActivity extends Baza {
             public void onClick(View v) {
                 if (wkrotce) {
                     Ui.komunikat(MainActivity.this, t("soon"));
+                } else if (akt != null) {
+                    aktualizujGre(akt);
                 } else if (!jest) {
                     Baza.idz(MainActivity.this, WERSJE);
                 } else if (st == Gra.OFICJALNA) {
@@ -273,6 +287,37 @@ public final class MainActivity extends Baza {
         });
         p.addView(strz, new LinearLayout.LayoutParams(Ui.dp(this, 46), ViewGroup.LayoutParams.MATCH_PARENT));
         return p;
+    }
+
+    /** Okno aktualizacji gry (nowsza latka na R2): zmiany, Zainstaluj / Ignoruj, pasek w oknie. */
+    private void aktualizujGre(final org.json.JSONObject w) {
+        OknoPobierania o = new OknoPobierania();
+        o.ikona = ikonaGry();
+        o.tytul = t("game_update_title");
+        int b = Gra.bity(this);
+        o.stara = "Cars " + Gra.wersjaGry(this) + " · Ver. " + Gra.ustawieniaAplikacji(this).getInt(Gra.klucz("latka"), 0);
+        o.nowa = "Ver. " + w.optInt("latka") + (b > 0 ? " · " + b + "-bit" : "");
+        o.zmiany = Pobieranie.zmiany(w);
+        o.rozmiar = String.format(java.util.Locale.ROOT, "%.0f MB", w.optLong("rozmiar") / 1048576.0);
+        o.data = w.optString("data");
+        o.glowny = t("install");
+        o.zadanie = Pobieranie.zadanie(w);
+        o.test = w.optBoolean("test");
+        o.ignoruj = new Runnable() {
+            @Override
+            public void run() {
+                if (w.optBoolean("test")) return;
+                Pobieranie.ignorujGre(MainActivity.this, w);
+                przebuduj();
+            }
+        };
+        o.poInstalacji = new Runnable() {
+            @Override
+            public void run() {
+                przebuduj();
+            }
+        };
+        o.pokaz(this);
     }
 
     private Drawable ikonaGry() {
@@ -428,18 +473,88 @@ public final class MainActivity extends Baza {
 
     // ---------- nowosci ----------
 
+    private static final String GITHUB = "https://github.com/YTCrystalMC/cars-client";
+    private static final String YOUTUBE = "https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q";
+
     private LinearLayout nowosci() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.addView(kafelek(0xFF1E3C72, 0xFF2A5298, t("news1_t"), t("news1_d"), true));
-        r.addView(kafelek(0xFF8E2DE2, 0xFF4A00E0, t("news2_t"), t("news2_d"), true));
-        View ostatni = kafelek(0xFFC0392B, 0xFF8E44AD, t("news3_t"), t("news3_d"), false);
+        // lewy: wersja aplikacji + zgloszenie bledu (to samo co w Ustawieniach)
+        // zielona kropka = nieprzeczytane informacje o tej wersji Clienta (znika po otwarciu okna "Wydanie")
+        boolean nieczytane = !Aktualizacje.wersjaAplikacji(this).equals(Gra.ustawieniaAplikacji(this).getString("wydanie_czytane", ""));
+        r.addView(kafelek(0xFF1E3C72, 0xFF2A5298, t("news1_t"), t("news1_d"), nieczytane, 0, new Runnable() {
+            @Override
+            public void run() {
+                oknoWydania();
+            }
+        }));
+        r.addView(kafelek(0xFF24292E, 0xFF4B5563, t("news2_t"), t("news2_d"), false, R.drawable.ik_github, link(GITHUB)));
+        View ostatni = kafelek(0xFFE52D27, 0xFFB31217, t("news3_t"), t("news3_d"), false, R.drawable.ik_youtube, link(YOUTUBE));
         ((LinearLayout.LayoutParams) ostatni.getLayoutParams()).setMarginEnd(0);
         r.addView(ostatni);
         return r;
     }
 
-    private View kafelek(int k1, int k2, String tytul, String opis, boolean nowe) {
+    /** Okno "Wydanie 1.0" (jak release na GitHubie): tytul, kreska, opis zmian, na dole Zamknij (lewo) i Zglos blad (prawo). */
+    private void oknoWydania() {
+        if (!Aktualizacje.wersjaAplikacji(this).equals(Gra.ustawieniaAplikacji(this).getString("wydanie_czytane", ""))) {
+            Gra.ustawieniaAplikacji(this).edit().putString("wydanie_czytane", Aktualizacje.wersjaAplikacji(this)).apply();
+            przebuduj();      // kropka znika
+        }
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 14));
+        l.addView(Ui.tekst(this, t("rel_t"), 20, Ui.BIALY, true));
+        View kreska = new View(this);
+        kreska.setBackgroundColor(Ui.OBRYS);
+        LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1));
+        kp.topMargin = Ui.dp(this, 10);
+        kp.bottomMargin = Ui.dp(this, 10);
+        l.addView(kreska, kp);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(Ui.tekst(this, t("rel_d"), 14, Ui.BIALY, false));
+        l.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        LinearLayout dol = new LinearLayout(this);
+        dol.setOrientation(LinearLayout.HORIZONTAL);
+        dol.setPadding(0, Ui.dp(this, 12), 0, 0);
+        final android.app.AlertDialog[] okno = new android.app.AlertDialog[1];
+        dol.addView(Ui.przycisk(this, t("close"), false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Ui.zamknijOkno(okno[0]);
+            }
+        }));
+        View odstep = new View(this);
+        dol.addView(odstep, new LinearLayout.LayoutParams(0, 1, 1));
+        dol.addView(Ui.przycisk(this, t("report"), true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Ui.zamknijOkno(okno[0]);
+                Raport.wyslij(MainActivity.this, "user", null);
+            }
+        }));
+        l.addView(dol);
+        okno[0] = new android.app.AlertDialog.Builder(this, Ui.dialog()).setView(l).create();
+        okno[0].show();
+        android.view.Window w = okno[0].getWindow();
+        if (w != null) w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels * 9 / 10, Ui.dp(this, 560)),
+                Math.min(getResources().getDisplayMetrics().heightPixels * 85 / 100, Ui.dp(this, 460)));
+    }
+
+    private Runnable link(final String url) {
+        return new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+                } catch (Throwable e) {
+                    Ui.komunikat(MainActivity.this, url);
+                }
+            }
+        };
+    }
+
+    private View kafelek(int k1, int k2, String tytul, String opis, boolean nowe, int ikona, final Runnable akcja) {
         FrameLayout f = new FrameLayout(this);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{k1, k2});
         g.setCornerRadius(Ui.dp(this, 14));
@@ -454,14 +569,15 @@ public final class MainActivity extends Baza {
         TextView ot = Ui.tekst(this, opis, 11, 0xD0FFFFFF, false);
         ot.setMaxLines(2);
         l.addView(ot);
-        // LATKA: tresc nowosci jeszcze do dokonczenia (prosba YTCrystalMC)
-        TextView dd = Ui.tekst(this, t("todo"), 9.5f, 0xFFFFFFFF, true);
-        dd.setPadding(Ui.dp(this, 6), Ui.dp(this, 1), Ui.dp(this, 6), Ui.dp(this, 1));
-        dd.setBackground(Ui.ksztalt(this, 0x40000000, 6, 0x60FFFFFF, 1));
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dp.topMargin = Ui.dp(this, 5);
-        l.addView(dd, dp);
         f.addView(l, Ui.pelny());
+        if (ikona != 0) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageResource(ikona);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 22), Gravity.TOP | Gravity.START);
+            ip.setMargins(Ui.dp(this, 11), Ui.dp(this, 10), 0, 0);
+            f.addView(iv, ip);
+        }
         if (nowe) {
             View kropka = new View(this);
             kropka.setBackground(Ui.ksztalt(this, 0xFF2ECC71, 5, 0, 0));
@@ -472,7 +588,7 @@ public final class MainActivity extends Baza {
         f.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Ui.komunikat(MainActivity.this, t("todo"));
+                akcja.run();
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);

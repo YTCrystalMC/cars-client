@@ -1,33 +1,92 @@
+<div align="center">
+
+<img src="grafika/k_kolo.png" alt="Cars Client icon" width="128" height="128">
+
 # Cars Client
 
-Launcher and save manager for the fan-patched **Cars FAL** game on modern Android (5.0 – 17).
-Made by **YTCrystalMC**.
+**Launcher, updater and save manager for the fan-patched *Cars: Fast as Lightning* on modern Android**
+
+[![Version](https://img.shields.io/badge/version-1.0-E53935?style=for-the-badge)](../../releases)
+[![Android](https://img.shields.io/badge/Android-5.0%20–%2017-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
+[![Languages](https://img.shields.io/badge/languages-32-1E88E5?style=for-the-badge)](#features)
+[![YouTube](https://img.shields.io/badge/YouTube-YTCrystalMC-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q)
+
+Made by **YTCrystalMC**
+
+[**Download**](../../releases/latest) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
+
+</div>
+
+---
+
+<div align="center">
+
+<img src="docs/screenshots/start.jpg" width="19%" alt="Start"> <img src="docs/screenshots/versions.jpg" width="19%" alt="Versions"> <img src="docs/screenshots/display.jpg" width="19%" alt="Display"> <img src="docs/screenshots/saves.jpg" width="19%" alt="Saves"> <img src="docs/screenshots/updates.jpg" width="19%" alt="Settings – Updates">
+
+<sub>Start · Versions · Display · Saves · Settings → Updates</sub>
+
+</div>
 
 ## Features
-- **Start** – launch the game (1.3.4d 32/64-bit, 1.1.0g Christmas), see your level, coins and gems.
-- **Screen** – Classic 16:9 or full screen; experimental render resolution.
-- **Saves** – export/import save ZIP, automatic and named backups, move progress between game versions,
-  copy the save from the original game (root, Shizuku or computer/ADB – no root needed).
-- **Settings** – dark / light / OLED theme, accent colour, 32 languages, bug report.
 
-> Works only with game builds patched by YTCrystalMC (signed with the same key). The game itself is **not** included in this repository.
+| | |
+|---|---|
+| 🏁 **Start** | Launch the game, pick the version (1.0.1g – 1.3.4d), see your level, coins and gems at a glance |
+| 📦 **Versions** | Install and update game versions, 32-bit and 64-bit, with a progress bar right in the window |
+| 🔄 **Updates** | The app checks for a new version on start; installed games show an **UPDATE** button with the list of changes – install it or skip that version |
+| ⚙️ **Installation** | Default Android installer, **Root**, **Shizuku** or *Install with options* (allow downgrade, grant all permissions) |
+| 🖥️ **Display** | Classic 16:9 or full screen, experimental render resolution |
+| 💾 **Saves** | Backups (automatic and your own, in folders), backup before playing, ZIP export / import, move progress between game versions, copy the save from the original game (Root, Shizuku or a computer via ADB – no root needed) |
+| 🎨 **Look** | System / light / dark / OLED theme, accent colours, 32 languages |
+| 🐞 **Reports** | Bug and crash reports straight from the app |
 
 ## Download
-See [Releases](../../releases).
+
+Get the latest APK from **[Releases](../../releases/latest)** and install it.
+After that the app updates itself – no need to come back here.
+
+> [!NOTE]
+> The game itself is **not** part of this repository. Cars Client works only with game builds patched by YTCrystalMC (signed with the same key).
+
+## Requirements
+
+- Android **5.0 or newer** (tested up to Android 16)
+- For Root / Shizuku installation: a rooted phone or a running [Shizuku](https://shizuku.rikka.app/)
+- Internet only for downloads and update checks – everything else works offline
+
+## How updates work
+
+| What | Where from | What you see |
+|---|---|---|
+| **Cars Client** | GitHub Releases of this repository | On start: *“Update available”* window with the changes, then download & install with a progress bar |
+| **Game versions** | The game file server of the project | **UPDATE** instead of *PLAY*, a window with what changed in that game version – *Install* or *Ignore this update* |
+
+Every download is checked (SHA-256) before it is installed. Unfinished downloads continue where they stopped.
+The update check can be turned off in **Settings → Updates**, where you can also choose the default installation method.
+
+## Reporting bugs
+
+Tap **Report a bug** on the start screen or in **Settings → About** – the report includes the device model, Android version and the app log, so the problem can be found faster.
 
 ## Build (no Gradle)
-Requirements: JDK 17, Android SDK (platform 34, build-tools 34.0.0), Shizuku API 13.1.5 jars
+
+Requirements: JDK 17+, Android SDK (platform 34, build-tools 34.0.0), Shizuku API 13.1.5 jars
 (`dev.rikka.shizuku:api`, `provider`, `aidl`, `shared` from Maven Central, each as `<dir>\<name>\classes.jar`).
 
 ```powershell
 $env:CARS_KS_PASS = '<keystore password>'
-powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Sdk <android-sdk> -Jdk <jdk17> -Keystore <your.jks> -Alias <alias> -Shizuku <dir>
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Sdk <android-sdk> -Jdk <jdk> -Keystore <your.jks> -Alias <alias> -Shizuku <dir>
 ```
-A build signed with a different key cannot talk to the patched game (signature permission).
 
-## Notes
-Unofficial fan project.
+> [!IMPORTANT]
+> A build signed with a different key cannot talk to the patched game (signature permission), and game downloads are disabled in builds from source (`Pobieranie.R2` is empty).
+
+## Disclaimer
+
+Unofficial fan project. Not affiliated with, endorsed or sponsored by Gameloft or Disney/Pixar.
+*Cars* and all related names are trademarks of their respective owners.
 
 ## License
+
 Copyright © 2026 YTCrystalMC. All rights reserved.
 The source code is published for reference only; no permission is granted to copy, modify or redistribute it without the author's written consent.

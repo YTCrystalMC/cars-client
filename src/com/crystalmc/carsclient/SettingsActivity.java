@@ -259,6 +259,25 @@ public final class SettingsActivity extends Baza {
                 zbuduj();
             }
         }));
+        // domyslna instalacja pobranych gier i aktualizacji (rozwijana lista)
+        final TextView wyb = Ui.przycisk(this, t(Pobieranie.NAZWY_METOD[Pobieranie.metoda(this)]) + "  ▾", false, null);
+        wyb.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                android.widget.PopupMenu m = new android.widget.PopupMenu(SettingsActivity.this, wyb);
+                for (int i = 0; i < Pobieranie.NAZWY_METOD.length; i++) m.getMenu().add(0, i, i, t(Pobieranie.NAZWY_METOD[i]));
+                m.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+                    @Override
+                    public boolean onMenuItemClick(android.view.MenuItem it) {
+                        Pobieranie.ustawMetode(SettingsActivity.this, it.getItemId());
+                        zbuduj();
+                        return true;
+                    }
+                });
+                m.show();
+            }
+        });
+        l.addView(Ui.opcja(this, t("inst_default"), t("inst_desc"), wyb));
         LinearLayout zr = new LinearLayout(this);
         zr.setOrientation(LinearLayout.VERTICAL);
         zr.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
@@ -283,14 +302,7 @@ public final class SettingsActivity extends Baza {
     // ---------- O aplikacji ----------
 
     private void oAplikacji(LinearLayout l) {
-        ImageView baner = new ImageView(this);
-        baner.setImageResource(R.drawable.tlo_pustynia);
-        baner.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        baner.setBackground(Ui.ksztalt(this, 0x00000000, 14, 0, 0));
-        baner.setClipToOutline(true);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 150));
-        bp.bottomMargin = Ui.dp(this, 8);
-        l.addView(baner, bp);
+        // 14.12: bez zdjecia - tylko wersja aplikacji i "Zglos blad"
         LinearLayout k = new LinearLayout(this);
         k.setGravity(Gravity.CENTER_VERTICAL);
         k.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));

@@ -56,9 +56,20 @@ public final class DebugActivity extends Baza {
         dodaj(r1, "Update popup", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Aktualizacje.okno(DebugActivity.this, "1.1",
-                        new String[]{"Test: new launcher look", "Test: light theme and accent colours", "Test: save import fixes"},
-                        "240 KB", "GitHub", "9.12.2026", true);
+                OknoPobierania o = new OknoPobierania();
+                o.tytul = t("update_title");
+                o.stara = "Cars Client 1.0";
+                o.nowa = "1.1";
+                o.zmiany = new String[]{"Test: new launcher look", "Test: light theme and accent colours", "Test: save import fixes"};
+                o.rozmiar = "1.9 MB";
+                o.data = "2026-12-14";
+                o.ignoruj = new Runnable() {
+                    @Override
+                    public void run() {
+                    }
+                };
+                o.test = true;
+                o.pokaz(DebugActivity.this);
             }
         });
         dodaj(r1, Aktualizacje.czeka(this) ? "Badge: ON" : "Badge: OFF", false, new View.OnClickListener() {
@@ -104,8 +115,46 @@ public final class DebugActivity extends Baza {
                 startActivity(i);
             }
         });
+        // 14.12: podglad aktualizacji gry Cars (bez internetu i bez pobierania)
+        LinearLayout r3 = new LinearLayout(this);
+        dodaj(r3, "Cars update popup", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                OknoPobierania o = new OknoPobierania();
+                o.ikona = getResources().getDrawable(R.drawable.w110, null);
+                o.tytul = t("game_update_title");
+                o.stara = "Cars 1.1.0g · Ver. 12";
+                o.nowa = "Ver. 13 · 32-bit";
+                o.zmiany = Pobieranie.zmiany(Pobieranie.testGry(12));
+                o.rozmiar = "360 MB";
+                o.data = "2026-12-14";
+                o.glowny = t("install");
+                o.ignoruj = new Runnable() {
+                    @Override
+                    public void run() {
+                    }
+                };
+                o.test = true;
+                o.pokaz(DebugActivity.this);
+            }
+        });
+        final boolean udawaj = Gra.ustawieniaAplikacji(this).getBoolean("test_akt_gry", false);
+        dodaj(r3, udawaj ? "Fake Cars update: ON" : "Fake Cars update: OFF", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Gra.ustawieniaAplikacji(DebugActivity.this).edit().putBoolean("test_akt_gry", !udawaj).apply();
+                recreate();
+            }
+        });
+        dodaj(r3, "Clear downloads", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Ui.komunikat(DebugActivity.this, (Pobieranie.wyczysc(DebugActivity.this) / 1048576) + " MB");
+            }
+        });
         przyc.addView(r1);
         przyc.addView(r2);
+        przyc.addView(r3);
         l.addView(przyc);
 
         TextView t = Ui.tekst(this, info(), 11.5f, Ui.BIALY, false);

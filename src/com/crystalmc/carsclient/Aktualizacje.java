@@ -1,31 +1,19 @@
 package com.crystalmc.carsclient;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.app.Dialog;
 import android.content.Context;
-import android.graphics.drawable.ColorDrawable;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /**
- * Aktualizacje Cars Client. Zrodla (kolejno): GitHub -> MediaFire -> MEGA. Linki beda dodane po wydaniu aplikacji -
- * do tego czasu "Sprawdz teraz" tylko o tym informuje. Okno aktualizacji (styl Orion) mozna obejrzec w menu debug.
+ * Aktualizacje Cars Client z GitHub Releases (repozytorium YTCrystalMC/cars-client, 14.12.2026).
+ * Wydanie: tag = wersja (np. "1.0.1" albo "v1.0.1"), opis = lista zmian (linie zaczynajace sie od "-", "*" lub "•"),
+ * zalacznik = plik .apk podpisany kluczem CrystalMC (inny podpis - Android odmowi aktualizacji).
+ * Pliki gier sa osobno, na Cloudflare R2 (Pobieranie.R2).
  */
 final class Aktualizacje {
-    static final String[] ZRODLA = {"GitHub", "MediaFire", "MEGA"};
-    /** Linki do pliku z informacja o najnowszej wersji (puste = jeszcze nieustawione). */
-    static final String[] LINKI = {"", "", ""};
+    static final String REPO = "YTCrystalMC/cars-client";
+    static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
+    static final String[] ZRODLA = {"GitHub · Cars Client", "Cloudflare R2 · Cars"};
+    static final String[] LINKI = {API, Pobieranie.R2};
 
     static boolean czeka(Context c) {
         return Gra.ustawieniaAplikacji(c).getBoolean("akt_czeka", false);
@@ -40,140 +28,133 @@ final class Aktualizacje {
         return false;
     }
 
-    /** "Sprawdz teraz". */
-    static void sprawdz(Activity a) {
-        Gra.ustawieniaAplikacji(a).edit().putLong("akt_czas", System.currentTimeMillis()).apply();
-        if (!zrodlaUstawione()) {
-            Ui.info(a, Teksty.t(Gra.jezyk, "sources_soon"));
-            return;
-        }
-        Ui.komunikat(a, Teksty.t(Gra.jezyk, "up_to_date"));
+    /** Wynik zapytania do GitHuba: null = brak nowszej wersji. */
+    static final class Wydanie {
+        String wersja, data, adres, sha256 = "";
+        long rozmiar;
+        String[] zmiany;
     }
 
-    /**
-     * Okno "Dostepna aktualizacja". test = true: przykladowe dane, pobieranie tylko udawane (menu debug).
-     */
-    static void okno(final Activity a, String nowa, String[] zmiany, String rozmiar, String zrodlo, String data, final boolean test) {
-        final String j = Gra.jezyk;
-        final Dialog d = new Dialog(a);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout k = new LinearLayout(a);
-        k.setOrientation(LinearLayout.VERTICAL);
-        k.setPadding(Ui.dp(a, 20), Ui.dp(a, 18), Ui.dp(a, 20), Ui.dp(a, 16));
-        k.setBackground(Ui.ksztalt(a, Ui.KARTA, 20, Ui.OBRYS, 1));
-        k.setLayoutDirection(Teksty.rtl(j) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+    /** Porownanie wersji "1.0.2" > "1.0" (litery i "v" pomijane). */
+    static int porownaj(String x, String y) {
+        String[] a = x.replaceAll("[^0-9.]", "").split("\\."), b = y.replaceAll("[^0-9.]", "").split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int p = i < a.length && a[i].length() > 0 ? Integer.parseInt(a[i]) : 0;
+            int q = i < b.length && b[i].length() > 0 ? Integer.parseInt(b[i]) : 0;
+            if (p != q) return p < q ? -1 : 1;
+        }
+        return 0;
+    }
 
-        LinearLayout gora = new LinearLayout(a);
-        gora.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView ik = new ImageView(a);
-        ik.setImageResource(R.drawable.logo_k);
-        gora.addView(ik, new LinearLayout.LayoutParams(Ui.dp(a, 52), Ui.dp(a, 52)));
-        LinearLayout kol = new LinearLayout(a);
-        kol.setOrientation(LinearLayout.VERTICAL);
-        kol.setPaddingRelative(Ui.dp(a, 14), 0, 0, 0);
-        kol.addView(Ui.tekst(a, Teksty.t(j, "update_title"), 19, Ui.BIALY, true));
-        SpannableStringBuilder w = new SpannableStringBuilder("Cars Client " + wersjaAplikacji(a) + "  →  ");
-        int s = w.length();
-        w.append(nowa);
-        w.setSpan(new ForegroundColorSpan(Ui.AKCENT), s, w.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        w.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), s, w.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView wt = Ui.tekst(a, "", 14, Ui.SZARY, false);
-        wt.setText(w);
-        kol.addView(wt);
-        gora.addView(kol);
-        k.addView(gora);
+    /** Zapytanie do GitHuba (poza watkiem UI). */
+    static Wydanie nowsze(Context c) throws Exception {
+        String s = Pobieranie.tekst(API);
+        if (s == null) return null;                     // brak wydan
+        org.json.JSONObject o = new org.json.JSONObject(s);
+        String tag = o.optString("tag_name");
+        if (tag.length() == 0 || porownaj(tag, wersjaAplikacji(c)) <= 0) return null;
+        org.json.JSONArray z = o.optJSONArray("assets");
+        Wydanie w = new Wydanie();
+        for (int i = 0; z != null && i < z.length(); i++) {
+            org.json.JSONObject x = z.getJSONObject(i);
+            if (!x.optString("name").toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) continue;
+            w.adres = x.optString("browser_download_url");
+            w.rozmiar = x.optLong("size");
+            String d = x.optString("digest");               // GitHub: "sha256:..."
+            if (d.startsWith("sha256:")) w.sha256 = d.substring(7);
+            break;
+        }
+        if (w.adres == null) return null;
+        w.wersja = tag.startsWith("v") ? tag.substring(1) : tag;
+        String data = o.optString("published_at");
+        w.data = data.length() >= 10 ? data.substring(0, 10) : data;
+        java.util.ArrayList<String> zm = new java.util.ArrayList<>();
+        for (String l : o.optString("body").split("\\r?\\n")) {
+            String t = l.trim();
+            if (t.startsWith("-") || t.startsWith("*") || t.startsWith("•")) zm.add(t.substring(1).trim());
+        }
+        if (zm.isEmpty()) zm.add(o.optString("name", w.wersja));
+        w.zmiany = zm.toArray(new String[0]);
+        return w;
+    }
 
-        StringBuilder lista = new StringBuilder();
-        for (String z : zmiany) lista.append(lista.length() > 0 ? "\n" : "").append("•  ").append(z);
-        TextView lt = Ui.tekst(a, lista.toString(), 14, Ui.BIALY, false);
-        lt.setLineSpacing(Ui.dp(a, 3), 1f);
-        lt.setPadding(Ui.dp(a, 2), Ui.dp(a, 14), 0, Ui.dp(a, 12));
-        k.addView(lt);
-
-        LinearLayout info = new LinearLayout(a);
-        info.addView(Ui.chip(a, Teksty.t(j, "size") + ": " + rozmiar, false));
-        View o1 = new View(a);
-        info.addView(o1, new LinearLayout.LayoutParams(Ui.dp(a, 6), 1));
-        info.addView(Ui.chip(a, Teksty.t(j, "source") + ": " + zrodlo, false));
-        View o2 = new View(a);
-        info.addView(o2, new LinearLayout.LayoutParams(Ui.dp(a, 6), 1));
-        info.addView(Ui.chip(a, data, false));
-        k.addView(info);
-
-        final FrameLayout pasek = new FrameLayout(a);
-        pasek.setBackground(Ui.ksztalt(a, Ui.TLO2, 3, 0, 0));
-        final View wypelnienie = new View(a);
-        wypelnienie.setBackground(Ui.ksztalt(a, Ui.AKCENT, 3, 0, 0));
-        pasek.addView(wypelnienie, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 6));
-        pp.topMargin = Ui.dp(a, 14);
-        pasek.setVisibility(View.GONE);
-        k.addView(pasek, pp);
-
-        LinearLayout dol = new LinearLayout(a);
-        dol.setGravity(Gravity.END);
-        dol.setPadding(0, Ui.dp(a, 16), 0, 0);
-        TextView pozniej = Ui.przycisk(a, Teksty.t(j, "later"), false, new View.OnClickListener() {
+    /** "Sprawdz teraz" (pokazuje tez wersje oznaczona "Ignoruj"). */
+    static void sprawdz(final Activity a) {
+        Gra.ustawieniaAplikacji(a).edit().putLong("akt_czas", System.currentTimeMillis()).apply();
+        final android.app.AlertDialog czekaj = Ui.czekaj(a, null);
+        new Thread(new Runnable() {
             @Override
-            public void onClick(View v) {
-                d.dismiss();
-            }
-        });
-        dol.addView(pozniej);
-        View o3 = new View(a);
-        dol.addView(o3, new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
-        final TextView pobierz = Ui.przycisk(a, Teksty.t(j, "update_install"), true, null);
-        pobierz.setOnClickListener(new View.OnClickListener() {
-            boolean pobrano = false;
-
-            @Override
-            public void onClick(View v) {
-                if (pobrano) {
-                    d.dismiss();
-                    if (test) Ui.komunikat(a, "Test – nothing was installed");
-                    return;
+            public void run() {
+                Wydanie w = null;
+                String blad = null;
+                try {
+                    w = nowsze(a);
+                } catch (Throwable e) {
+                    blad = String.valueOf(e.getMessage());
                 }
-                if (!test) {
-                    Ui.info(a, Teksty.t(j, "sources_soon"));
-                    return;
-                }
-                pobierz.setEnabled(false);
-                pasek.setVisibility(View.VISIBLE);
-                ValueAnimator an = ValueAnimator.ofFloat(0f, 1f);
-                an.setDuration(2400);
-                an.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                final Wydanie ww = w;
+                final String b = blad;
+                a.runOnUiThread(new Runnable() {
                     @Override
-                    public void onAnimationUpdate(ValueAnimator x) {
-                        float f = (Float) x.getAnimatedValue();
-                        ViewGroup.LayoutParams lp = wypelnienie.getLayoutParams();
-                        lp.width = Math.round(pasek.getWidth() * f);
-                        wypelnienie.setLayoutParams(lp);
-                        pobierz.setText(Math.round(f * 100) + " %");
-                        if (f >= 1f) {
-                            pobrano = true;
-                            pobierz.setEnabled(true);
-                            pobierz.setText(Teksty.t(j, "install"));
-                        }
+                    public void run() {
+                        Ui.zamknijOkno(czekaj);
+                        Gra.ustawieniaAplikacji(a).edit().putBoolean("akt_czeka", ww != null).apply();
+                        if (b != null) Ui.info(a, String.format(Teksty.t(Gra.jezyk, "dl_error"), b));
+                        else if (ww == null) Ui.komunikat(a, Teksty.t(Gra.jezyk, "up_to_date"));
+                        else pokaz(a, ww);
                     }
                 });
-                an.start();
             }
-        });
-        dol.addView(pobierz);
-        k.addView(dol);
+        }).start();
+    }
 
-        d.setContentView(k);
-        Window okno = d.getWindow();
-        if (okno != null) {
-            okno.setBackgroundDrawable(new ColorDrawable(0));
-            int sz = Math.min(a.getResources().getDisplayMetrics().widthPixels - Ui.dp(a, 32), Ui.dp(a, 440));
-            okno.setLayout(sz, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        d.show();
-        if (okno != null) {
-            int sz = Math.min(a.getResources().getDisplayMetrics().widthPixels - Ui.dp(a, 32), Ui.dp(a, 440));
-            okno.setLayout(sz, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+    /** Przy uruchomieniu Clienta (ustawienie "akt_auto"): nowa wersja -> od razu okno (chyba ze "Ignoruj te wersje"). */
+    static void przyStarcie(final Activity a) {
+        if (!Gra.ustawieniaAplikacji(a).getBoolean("akt_auto", true)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Wydanie w;
+                try {
+                    w = nowsze(a);
+                } catch (Throwable e) {
+                    return;     // bez internetu - cicho
+                }
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        android.content.SharedPreferences p = Gra.ustawieniaAplikacji(a);
+                        p.edit().putLong("akt_czas", System.currentTimeMillis()).putBoolean("akt_czeka", w != null).apply();
+                        if (w == null || a.isFinishing() || w.wersja.equals(p.getString("akt_ignoruj", ""))) return;
+                        pokaz(a, w);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    static void pokaz(final Activity a, final Wydanie w) {
+        OknoPobierania o = new OknoPobierania();
+        o.tytul = Teksty.t(Gra.jezyk, "update_title");
+        o.stara = "Cars Client " + wersjaAplikacji(a);
+        o.nowa = w.wersja;
+        o.zmiany = w.zmiany;
+        o.rozmiar = String.format(java.util.Locale.ROOT, "%.1f MB", w.rozmiar / 1048576.0);
+        o.data = w.data;
+        Pobieranie.Zadanie z = new Pobieranie.Zadanie();
+        z.adres = w.adres;
+        z.nazwa = "Cars_Client_" + w.wersja + ".apk";
+        z.rozmiar = w.rozmiar;
+        z.sha256 = w.sha256;
+        z.pakiet = a.getPackageName();
+        o.zadanie = z;
+        o.ignoruj = new Runnable() {
+            @Override
+            public void run() {
+                Gra.ustawieniaAplikacji(a).edit().putString("akt_ignoruj", w.wersja).apply();
+            }
+        };
+        o.pokaz(a);
     }
 
     static String wersjaAplikacji(Context c) {

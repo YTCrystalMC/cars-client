@@ -26,12 +26,10 @@ public final class WersjeActivity extends Baza {
             {R.drawable.w134, "1.3.4d", 64},
             {R.drawable.w134, "1.3.4d", 32},
             {R.drawable.w130, "1.3.0v", 0},
-            {R.drawable.w122, "1.2.2b", 0},
             {R.drawable.w121, "1.2.1b", 0},
             {R.drawable.w110, "1.1.0g", 64},
             {R.drawable.w110, "1.1.0g", 32},
             {R.drawable.w101, "1.0.1g", 0},
-            {R.drawable.w100, "1.0.0h", 0},
     };
 
     @Override
@@ -199,10 +197,11 @@ public final class WersjeActivity extends Baza {
             });
         } else if (dostepna) {
             boolean moze = Gra.mozna(bity);
+            final int bb = bity;
             b = Ui.przycisk(this, t("download_btn"), true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Ui.info(WersjeActivity.this, t("downloads_soon"));
+                    pobierzGre(nazwa, bb);
                 }
             });
             if (!moze) b.setAlpha(0.5f);
@@ -212,6 +211,42 @@ public final class WersjeActivity extends Baza {
         }
         k.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return k;
+    }
+
+    /** "Pobierz": lista z R2 -> okno z paskiem (jak aktualizacja). */
+    private void pobierzGre(final String nazwa, final int bity) {
+        if (!Pobieranie.grySaUstawione()) {
+            Ui.info(this, t("downloads_soon"));
+            return;
+        }
+        final android.app.AlertDialog czekaj = Ui.czekaj(this, null);
+        Pobieranie.wczytajListe(new Runnable() {
+            @Override
+            public void run() {
+                Ui.zamknijOkno(czekaj);
+                org.json.JSONObject w = Pobieranie.wpis(nazwa, bity);
+                if (w == null) {
+                    Ui.info(WersjeActivity.this, t("downloads_soon"));
+                    return;
+                }
+                OknoPobierania o = new OknoPobierania();
+                o.ikona = getResources().getDrawable(Gra.IKONY_WERSJI[Math.max(0, Gra.nrWersji(nazwa))], null);
+                o.tytul = "Cars " + nazwa;
+                o.nowa = bity + "-bit · Ver. " + w.optInt("latka");
+                o.zmiany = Pobieranie.zmiany(w);
+                o.rozmiar = String.format(java.util.Locale.ROOT, "%.0f MB", w.optLong("rozmiar") / 1048576.0);
+                o.data = w.optString("data");
+                o.glowny = t("update_install");
+                o.zadanie = Pobieranie.zadanie(w);
+                o.poInstalacji = new Runnable() {
+                    @Override
+                    public void run() {
+                        zbuduj();
+                    }
+                };
+                o.pokaz(WersjeActivity.this);
+            }
+        });
     }
 
     /** Najpierw propozycja kopii zapisu, potem systemowe odinstalowanie. */
