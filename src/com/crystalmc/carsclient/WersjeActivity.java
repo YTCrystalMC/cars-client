@@ -225,6 +225,10 @@ public final class WersjeActivity extends Baza {
             public void run() {
                 Ui.zamknijOkno(czekaj);
                 org.json.JSONObject w = Pobieranie.wpis(nazwa, bity);
+                if (w == null && Pobieranie.bladListy != null) {
+                    Ui.info(WersjeActivity.this, String.format(t("dl_error"), Pobieranie.bladListy));   // brak internetu
+                    return;
+                }
                 if (w == null) {
                     Ui.info(WersjeActivity.this, t("downloads_soon"));
                     return;

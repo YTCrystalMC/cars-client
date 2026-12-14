@@ -103,7 +103,7 @@ public final class ZapisyActivity extends Baza {
                         }
                     }));
         }
-        l.addView(Ui.wiersz(this, "🗂", t("backups"), t("backups_desc"), new View.OnClickListener() {
+        l.addView(Ui.wiersz(this, Ui.emoji("🗂", "💾"), t("backups"), t("backups_desc"), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startActivity(new Intent(ZapisyActivity.this, KopieActivity.class));
@@ -314,7 +314,7 @@ public final class ZapisyActivity extends Baza {
             return;
         }
         // LATKA 10b: lista metod (3 sposoby) - tytul okna = pytanie (setItems nie pokazuje setMessage)
-        String[] metody = {"🔐  Root", "🧩  Shizuku" + (Build.VERSION.SDK_INT < 24 ? "  (Android 7+)" : ""), "💻  " + t("method_pc")};
+        String[] metody = {"🔐  Root", Ui.emoji("🧩", "🔌") + "  Shizuku" + (Build.VERSION.SDK_INT < 24 ? "  (Android 7+)" : ""), "💻  " + t("method_pc")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(t("choose_method"))
                 .setItems(metody, new DialogInterface.OnClickListener() {

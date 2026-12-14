@@ -109,6 +109,9 @@ final class Ui {
     /** Styl okien dialogowych zgodny z motywem. */
     static int dialog() {
         if (oled) return R.style.OknoOled;
+        // Android 5-6: DeviceDefault u producentow (np. Lenovo) bywa szary i wyblakly -> czysty Material
+        if (android.os.Build.VERSION.SDK_INT < 24)
+            return ciemny ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
         return ciemny ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
     }
 
@@ -129,6 +132,20 @@ final class Ui {
         maska.setColor(Color.WHITE);
         maska.setCornerRadius(dp(c, promien));
         return new RippleDrawable(ColorStateList.valueOf(RIPPLE), tlo, maska);
+    }
+
+    /**
+     * Emotka z zapasem dla starych Androidow: Android 5 ma emotki tylko z Unicode 6 (np. brak 🛠 🗂 🗑 🧩 - pusty prostokat).
+     * Android 6+: system sprawdza, czy ma znak; starszy - od razu zapasowa (ze starszego zestawu).
+     */
+    static String emoji(String nowa, String zapasowa) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                if (new android.graphics.Paint().hasGlyph(nowa)) return nowa;
+            } catch (Throwable ignored) {
+            }
+        }
+        return zapasowa;
     }
 
     static TextView tekst(Context c, String s, float sp, int kolor, boolean gruby) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 7+: jak dotad (DeviceDefault) -->
+    <style name="OknoOled" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/okno_oled</item>
+    </style>
+</resources>

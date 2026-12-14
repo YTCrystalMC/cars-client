@@ -280,7 +280,7 @@ public final class KopieActivity extends Baza {
     }
 
     private void menuFolderu() {
-        String[] opcje = {"✏️  " + t("folder_rename"), "🗑  " + t("folder_delete")};
+        String[] opcje = {"✏️  " + t("folder_rename"), Ui.emoji("🗑", "❌") + "  " + t("folder_delete")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle("📁  " + nazwaFolderu(folder))
                 .setItems(opcje, new DialogInterface.OnClickListener() {
@@ -1023,7 +1023,7 @@ public final class KopieActivity extends Baza {
     // ------------------------------------------------------------------ menu kopii
 
     private void menuMojej(final File f, final String opis, final KopiaInfo inf) {
-        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "📁  " + t("folder_move"), "📤  " + t("save_zip"), "🗑  " + t("backup_delete")};
+        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "📁  " + t("folder_move"), "📤  " + t("save_zip"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(opis)
                 .setItems(opcje, new DialogInterface.OnClickListener() {
@@ -1084,7 +1084,7 @@ public final class KopieActivity extends Baza {
     }
 
     private void menuAutomatycznej(final String nazwa, final String opis, final String nazwaKopii) {
-        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "💾  " + t("save_to_mine"), "🗑  " + t("backup_delete")};
+        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "💾  " + t("save_to_mine"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(opis)
                 .setItems(opcje, new DialogInterface.OnClickListener() {

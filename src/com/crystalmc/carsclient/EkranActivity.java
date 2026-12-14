@@ -92,7 +92,7 @@ public final class EkranActivity extends Baza {
             dol.addView(r, rp);
         }
         String rozd = Gra.wysokosc > 0 ? Gra.wysokosc + "p" : t("native");
-        dol.addView(Ui.wiersz(this, "🛠", t("advanced"), t("advanced_desc") + " · " + rozd, new View.OnClickListener() {
+        dol.addView(Ui.wiersz(this, Ui.emoji("🛠", "🔧"), t("advanced"), t("advanced_desc") + " · " + rozd, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startActivity(new Intent(EkranActivity.this, AdvancedActivity.class));

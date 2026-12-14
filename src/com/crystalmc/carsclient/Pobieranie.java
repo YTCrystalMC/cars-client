@@ -43,7 +43,7 @@ import java.security.MessageDigest;
  */
 final class Pobieranie {
     /** Adres plikow gier na Cloudflare R2 (Worker albo wlasna domena), bez "/" na koncu. Pusty = jeszcze nieustawiony. */
-    static final String R2 = "";   // game file server address - set in the official build
+    static final String R2 = "";     // game file server address - set in the official build
     private static final String AKCJA = "com.crystalmc.carsclient.INSTALACJA";
     private static final String UA = "CarsClient/1.0 (Android)";
 
@@ -111,14 +111,26 @@ final class Pobieranie {
         }
     }
 
+    /** Polaczenie z certyfikatami dla starych Androidow (Certyfikaty) i recznymi przekierowaniami (GitHub -> serwer plikow). */
     private static HttpURLConnection polacz(String adres, long od) throws Exception {
-        HttpURLConnection p = (HttpURLConnection) new URL(adres).openConnection();
-        p.setConnectTimeout(15000);
-        p.setReadTimeout(30000);
-        p.setInstanceFollowRedirects(true);
-        p.setRequestProperty("User-Agent", UA);
-        if (od > 0) p.setRequestProperty("Range", "bytes=" + od + "-");
-        return p;
+        URL u = new URL(adres);
+        for (int i = 0; ; i++) {
+            HttpURLConnection p = (HttpURLConnection) u.openConnection();
+            if (p instanceof javax.net.ssl.HttpsURLConnection)
+                ((javax.net.ssl.HttpsURLConnection) p).setSSLSocketFactory(Certyfikaty.fabryka());
+            p.setConnectTimeout(15000);
+            p.setReadTimeout(30000);
+            p.setInstanceFollowRedirects(false);
+            p.setRequestProperty("User-Agent", UA);
+            if (od > 0) p.setRequestProperty("Range", "bytes=" + od + "-");
+            int kod = p.getResponseCode();
+            String dalej = p.getHeaderField("Location");
+            if (kod / 100 != 3 || kod == 304 || dalej == null) return p;
+            p.disconnect();
+            if (i >= 5) throw new Exception("HTTP " + kod + " (too many redirects)");
+            u = new URL(u, dalej);
+            if (!"https".equals(u.getProtocol())) throw new Exception("HTTP " + kod + " -> " + u.getProtocol());
+        }
     }
 
     /** Wczytuje liste gier z R2 w tle; gotowe() w watku UI (takze przy bledzie - wtedy lista bez zmian). */
@@ -130,12 +142,17 @@ final class Pobieranie {
                 try {
                     String s = tekst(R2 + "/wersje.json");
                     if (s != null) lista = new JSONObject(s);
-                } catch (Throwable ignored) {
+                    bladListy = null;
+                } catch (Throwable e) {
+                    bladListy = String.valueOf(e.getMessage());     // np. brak internetu
                 }
                 if (gotowe != null) new Handler(Looper.getMainLooper()).post(gotowe);
             }
         }).start();
     }
+
+    /** Blad ostatniego wczytania listy (null = wczytana); WersjeActivity pokazuje go zamiast "linki wkrotce". */
+    static volatile String bladListy;
 
     /** Wpis z listy dla wersji i bitow (albo null). */
     static JSONObject wpis(String wersja, int bity) {

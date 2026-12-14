@@ -242,10 +242,16 @@ public final class MainActivity extends Baza {
         kol.setPaddingRelative(Ui.dp(this, 12), 0, 0, 0);
         TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : akt != null ? "update_launch" : jest ? "launch" : "download_btn"), 20, Ui.NA_AKCENCIE, true);
         tyt.setLetterSpacing(0.04f);
+        tyt.setIncludeFontPadding(false);     // Android 5: z odstepami czcionki 2 linie nie mieszcza sie w 68 dp
+        tyt.setSingleLine(true);
         kol.addView(tyt);
         TextView pod = Ui.tekst(this, wkrotce ? "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)]
                 : akt != null ? "Cars " + Gra.wersjaGry(this) + " · Ver. " + Gra.ustawieniaAplikacji(this).getInt(Gra.klucz("latka"), 0)
                 + " → " + akt.optInt("latka") : opisWersji(), 12, 0xE6FFFFFF, false);
+        pod.setIncludeFontPadding(false);
+        pod.setPadding(0, Ui.dp(this, 3), 0, 0);
+        pod.setSingleLine(true);
+        pod.setEllipsize(android.text.TextUtils.TruncateAt.END);
         kol.addView(pod);
         glowny.addView(kol);
         glowny.setOnClickListener(new View.OnClickListener() {
