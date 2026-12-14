@@ -259,8 +259,11 @@ public final class MainActivity extends Baza {
             public void onClick(View v) {
                 if (wkrotce) {
                     Ui.komunikat(MainActivity.this, t("soon"));
+                } else if (akt != null && Pobieranie.aktualizacjaGry(MainActivity.this) != null) {
+                    aktualizujGre(Pobieranie.aktualizacjaGry(MainActivity.this));
                 } else if (akt != null) {
-                    aktualizujGre(akt);
+                    przebuduj();      // aktualizacja juz nieaktualna (gra zglosila latke) - odswiez przycisk
+                    Gra.uruchom(MainActivity.this);
                 } else if (!jest) {
                     Baza.idz(MainActivity.this, WERSJE);
                 } else if (st == Gra.OFICJALNA) {

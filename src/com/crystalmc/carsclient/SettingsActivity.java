@@ -271,6 +271,7 @@ public final class SettingsActivity extends Baza {
                     public boolean onMenuItemClick(android.view.MenuItem it) {
                         Pobieranie.ustawMetode(SettingsActivity.this, it.getItemId());
                         zbuduj();
+                        Pobieranie.zgodaZGory(SettingsActivity.this, it.getItemId());   // od razu okno roota / Shizuku
                         return true;
                     }
                 });

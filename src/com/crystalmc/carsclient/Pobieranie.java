@@ -73,6 +73,7 @@ final class Pobieranie {
     static final class Zadanie {
         String adres, nazwa, sha256 = "", pakiet = "";
         long rozmiar;
+        int latka;                        // numer latki z wersje.json - zapamietywany po udanej instalacji
         int metoda = SYSTEM;
         boolean starsza, uprawnienia;     // pm install -d / -g (tylko root i Shizuku)
     }
@@ -173,6 +174,7 @@ final class Pobieranie {
         z.rozmiar = w.optLong("rozmiar");
         z.sha256 = w.optString("sha256");
         z.pakiet = w.optString("pakiet");
+        z.latka = w.optInt("latka");
         return z;
     }
 
@@ -223,6 +225,49 @@ final class Pobieranie {
         }
         z.metoda = m;
         sprawdzMetode(a, z, dalej);
+    }
+
+    /** Po wybraniu Root/Shizuku w Ustawieniach: od razu prosi o zgode (zeby nie pytac dopiero przy instalacji). */
+    static void zgodaZGory(final Activity a, int metoda) {
+        final String j = Gra.jezyk;
+        if (metoda == SHIZUKU) {
+            if (Build.VERSION.SDK_INT < 24 || !ShizukuPomoc.dziala()) {
+                Ui.info(a, Teksty.t(j, "shizuku_off"));
+                return;
+            }
+            ShizukuPomoc.popros(new ShizukuPomoc.Zgoda() {
+                @Override
+                public void wynik(boolean ok) {
+                    if (a.isFinishing()) return;
+                    if (ok) Ui.komunikat(a, Teksty.t(Gra.jezyk, "shizuku_ok"));
+                    else Ui.info(a, Teksty.t(Gra.jezyk, "shizuku_off"));
+                }
+            });
+        } else if (metoda == ROOT) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean ok = false;
+                    try {
+                        Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "id"});   // Magisk/KernelSU pokaze okno zgody
+                        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                        String w = r.readLine();
+                        p.waitFor();
+                        ok = w != null && w.contains("uid=0");
+                    } catch (Throwable ignored) {
+                    }
+                    final boolean wynik = ok;
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (a.isFinishing()) return;
+                            if (wynik) Ui.komunikat(a, Teksty.t(Gra.jezyk, "root_ok"));
+                            else Ui.info(a, Teksty.t(Gra.jezyk, "root_none"));
+                        }
+                    });
+                }
+            }).start();
+        }
     }
 
     private static void sprawdzMetode(final Activity a, final Zadanie z, final Runnable dalej) {
@@ -599,8 +644,17 @@ final class Pobieranie {
         SharedPreferences p = Gra.ustawieniaAplikacji(c);
         int mam = p.getInt(Gra.klucz("latka"), 0);
         int nowa = o.optInt("latka");
+        if (mam <= 0) return null;        // gra jeszcze nie zglosila latki (np. tuz po instalacji) - nie zgadujemy
         if (nowa <= mam || p.getInt("ignoruj_" + w + "_" + b, 0) >= nowa) return null;
         return o;
+    }
+
+    /** Po udanej instalacji: zapisz latke zainstalowanej gry (gra zglasza ja dopiero po chwili - bez tego Start pokazywal
+     *  "Aktualizuj" z Ver. 0/12 -> 12). */
+    static void zapamietajLatke(Context c, Zadanie z) {
+        if (z == null || z.latka <= 0 || z.pakiet.length() == 0) return;
+        String k = Gra.P110.equals(z.pakiet) ? "latka_110" : "latka";
+        Gra.ustawieniaAplikacji(c).edit().putInt(k, z.latka).apply();
     }
 
     static void ignorujGre(Context c, JSONObject o) {

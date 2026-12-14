@@ -128,6 +128,7 @@ final class OknoPobierania {
         d.setCancelable(true);
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView igDol = null;
         if (ignoruj != null) {
             TextView ig = Ui.tekst(a, Teksty.t(j, "ignore_ver"), 13.5f, Ui.SZARY, true);
             ig.setPadding(Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 10), Ui.dp(a, 10));
@@ -138,7 +139,7 @@ final class OknoPobierania {
                     d.dismiss();
                 }
             });
-            r.addView(ig);
+            igDol = ig;
         }
         r.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
         r.addView(Ui.przycisk(a, Teksty.t(j, "later"), false, new View.OnClickListener() {
@@ -164,6 +165,10 @@ final class OknoPobierania {
             }
         }));
         dol.addView(r);
+        if (igDol != null) {
+            igDol.setGravity(Gravity.CENTER);
+            dol.addView(igDol, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     /** Etap pobierania/instalacji w tym samym oknie. */
@@ -226,6 +231,7 @@ final class OknoPobierania {
                     przyciski(a);
                     return;
                 }
+                if (ok && !test) Pobieranie.zapamietajLatke(a, zadanie);
                 wynik(a, ok, blad);
             }
         };
