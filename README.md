@@ -19,14 +19,6 @@ Made by **YTCrystalMC**
 
 ---
 
-<div align="center">
-
-<img src="docs/screenshots/start.jpg" width="19%" alt="Start"> <img src="docs/screenshots/versions.jpg" width="19%" alt="Versions"> <img src="docs/screenshots/display.jpg" width="19%" alt="Display"> <img src="docs/screenshots/saves.jpg" width="19%" alt="Saves"> <img src="docs/screenshots/updates.jpg" width="19%" alt="Settings – Updates">
-
-<sub>Start · Versions · Display · Saves · Settings → Updates</sub>
-
-</div>
-
 ## Features
 
 | | |
