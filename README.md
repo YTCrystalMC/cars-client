@@ -45,7 +45,7 @@ After that the app updates itself – no need to come back here.
 ## Requirements
 
 - Android **5.0 or newer** (tested up to Android 16)
-- <a id="wear-os"></a>**Wear OS** watches are supported (tested on Galaxy Watch, Wear OS 5/6) – the watch layout turns on automatically
+- <a id="wear-os"></a>**Wear OS** watches are supported (tested on a Samsung Galaxy Watch) – the watch layout turns on automatically
 - For Root / Shizuku installation: a rooted phone or a running [Shizuku](https://shizuku.rikka.app/)
 - Internet only for downloads and update checks – everything else works offline
 
