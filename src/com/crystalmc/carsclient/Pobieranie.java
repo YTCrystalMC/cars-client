@@ -74,6 +74,8 @@ final class Pobieranie {
         String adres, nazwa, sha256 = "", pakiet = "";
         long rozmiar;
         int latka;                        // numer latki z wersje.json - zapamietywany po udanej instalacji
+        String opis;                      // "Cars 1.3.4d · 64-bit" - tytul powiadomienia
+        boolean gra;                      // gra z R2 (pobieranie w tle z powiadomieniem); Client - tylko w oknie
         int metoda = SYSTEM;
         boolean starsza, uprawnienia;     // pm install -d / -g (tylko root i Shizuku)
     }
@@ -175,6 +177,8 @@ final class Pobieranie {
         z.sha256 = w.optString("sha256");
         z.pakiet = w.optString("pakiet");
         z.latka = w.optInt("latka");
+        z.opis = "Cars " + w.optString("wersja") + (w.optInt("bity") > 0 ? " · " + w.optInt("bity") + "-bit" : "");
+        z.gra = true;
         return z;
     }
 
@@ -239,8 +243,10 @@ final class Pobieranie {
                 @Override
                 public void wynik(boolean ok) {
                     if (a.isFinishing()) return;
-                    if (ok) Ui.komunikat(a, Teksty.t(Gra.jezyk, "shizuku_ok"));
-                    else Ui.info(a, Teksty.t(Gra.jezyk, "shizuku_off"));
+                    if (ok) {
+                        dajSobiePowiadomienia(a, SHIZUKU);
+                        Ui.komunikat(a, Teksty.t(Gra.jezyk, "shizuku_ok"));
+                    } else Ui.info(a, Teksty.t(Gra.jezyk, "shizuku_off"));
                 }
             });
         } else if (metoda == ROOT) {
@@ -261,13 +267,49 @@ final class Pobieranie {
                         @Override
                         public void run() {
                             if (a.isFinishing()) return;
-                            if (wynik) Ui.komunikat(a, Teksty.t(Gra.jezyk, "root_ok"));
+                            if (wynik) {
+                                dajSobiePowiadomienia(a, ROOT);
+                                Ui.komunikat(a, Teksty.t(Gra.jezyk, "root_ok"));
+                            }
                             else Ui.info(a, Teksty.t(Gra.jezyk, "root_none"));
                         }
                     });
                 }
             }).start();
         }
+    }
+
+    static final String POWIADOMIENIA = "android.permission.POST_NOTIFICATIONS";
+
+    static boolean mamPowiadomienia(Context c) {
+        return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(POWIADOMIENIA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Root / Shizuku: Client sam nadaje sobie zgode na powiadomienia ("pm grant"), bez systemowego pytania.
+     * W tle; gdy sie nie uda - nic (zostaje zwykla prosba przy pobieraniu).
+     */
+    static void dajSobiePowiadomienia(Context ctx, final int metoda) {
+        if (mamPowiadomienia(ctx) || (metoda != ROOT && metoda != SHIZUKU)) return;
+        final String pol = "pm grant " + ctx.getPackageName() + " " + POWIADOMIENIA;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Process p;
+                    if (metoda == SHIZUKU) {
+                        Method m = Class.forName("rikka.shizuku.Shizuku").getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+                        m.setAccessible(true);
+                        p = (Process) m.invoke(null, new String[]{"sh", "-c", pol}, null, null);
+                    } else {
+                        p = Runtime.getRuntime().exec(new String[]{"su", "-c", pol});
+                    }
+                    p.waitFor();
+                    p.destroy();
+                } catch (Throwable ignored) {
+                }
+            }
+        }).start();
     }
 
     private static void sprawdzMetode(final Activity a, final Zadanie z, final Runnable dalej) {
@@ -571,7 +613,10 @@ final class Pobieranie {
                     if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                         p.etap(Postep.POTWIERDZ);
                         Intent potw = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                        if (potw != null) {
+                        if (potw != null && UslugaPobierania.widoczne == 0) {
+                            potw.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            UslugaPobierania.odloz(potw);    // Client w tle: okno pokaze sie po powrocie (powiadomienie "Gotowe do instalacji")
+                        } else if (potw != null) {
                             potw.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             try {
                                 c.startActivity(potw);

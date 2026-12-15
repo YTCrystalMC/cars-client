@@ -99,6 +99,14 @@ final class Gra {
     }
 
     /** Wersje YTCrystalMC, ktore mozna miec (reszta listy: "wkrotce"). */
+    /**
+     * Wersje z poprawka dla zegarka (LATKA 13: bez WebView bez reklam). Pozostale na Wear OS sie wysypuja -
+     * Client w trybie zegarka pisze "Nie dziala na zegarku" (dopoki nie zbudujemy dla nich wersji).
+     */
+    static boolean naZegarek(String wersja) {
+        return "1.3.4d".equals(wersja);
+    }
+
     static boolean wydana(int nr) {
         return nr == 0 || W110.equals(WERSJE[nr]);
     }

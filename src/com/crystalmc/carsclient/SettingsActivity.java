@@ -116,7 +116,7 @@ public final class SettingsActivity extends Baza {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, Ui.dp(this, 10), 0, 0);
-        int akc = p().getInt("akcent", 0);
+        int akc = p().getInt("akcent", Ui.AKCENT_DOMYSLNY);
         boolean sys = Ui.systemowyAkcentDostepny();
         if (!sys && akc == 0) akc = 1;    // bez Androida 12: "systemowy" = zielony
         for (int i = sys ? 0 : 1; i < Ui.AKCENTY.length; i++) {
@@ -155,14 +155,14 @@ public final class SettingsActivity extends Baza {
         kp.bottomMargin = Ui.dp(this, 8);
         l.addView(kolory, kp);
 
-        l.addView(Ui.opcjaWl(this, t("labels"), t("labels_desc"), Ui.napisy, new View.OnClickListener() {
+        if (!Ui.zegarek) l.addView(Ui.opcjaWl(this, t("labels"), t("labels_desc"), Ui.napisy, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 p().edit().putBoolean("napisy", !Ui.napisy).apply();
                 zmieniono();
             }
         }));
-        l.addView(Ui.opcjaWl(this, t("rotation"), t("rotation_desc"), Ui.obrot, new View.OnClickListener() {
+        if (!Ui.zegarek) l.addView(Ui.opcjaWl(this, t("rotation"), t("rotation_desc"), Ui.obrot, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 p().edit().putBoolean("obrot", !Ui.obrot).apply();
@@ -189,7 +189,7 @@ public final class SettingsActivity extends Baza {
         String sys = Teksty.systemowy();
         String opisAuto = sys == null ? t("lang_unsupported") : nazwa(Teksty.indeks(sys));
         l.addView(pozycjaJezyka(t("lang_auto"), opisAuto, auto, "auto"));
-        int kol = poziomo() ? 3 : 2;
+        int kol = Ui.zegarek ? 1 : poziomo() ? 3 : 2;
         LinearLayout rzad = null;
         for (int i = 0; i < Teksty.KODY.length; i++) {
             if (i % kol == 0) {

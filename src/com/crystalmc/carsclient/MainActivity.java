@@ -35,6 +35,7 @@ public final class MainActivity extends Baza {
         super.onCreate(b);
         if (b == null) zGry(getIntent());
         Gra.ustawPakiet(this);
+        Pobieranie.dajSobiePowiadomienia(this, Pobieranie.metoda(this));   // root/Shizuku juz wybrane: powiadomienia bez pytania
         Statystyki.wczytaj(this);
         if (b == null) {
             Aktualizacje.przyStarcie(this);              // GitHub: nowa wersja Clienta -> okno
@@ -138,6 +139,7 @@ public final class MainActivity extends Baza {
             of.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    ZapisyActivity.odRazuOficjalna = true;
                     Baza.idz(MainActivity.this, ZAPISY);
                 }
             });
@@ -149,7 +151,30 @@ public final class MainActivity extends Baza {
         stopka.setGravity(Gravity.CENTER);
         stopka.setPadding(0, Ui.dp(this, 12), 0, 0);
 
-        if (poz) {
+        if (Ui.zegarek) {
+            // zegarek: bez paska nawigacji - zakladki jako lista pod zapisem; bez kafelkow nowosci
+            kor.addView(hero);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.topMargin = Ui.dp(this, 10);
+            kor.addView(prawa, pp);
+            View odstep = new View(this);
+            kor.addView(odstep, new LinearLayout.LayoutParams(1, Ui.dp(this, 10)));
+            String[] em = {"🎮", "📺", "💾", "⚙️"};
+            String[] kl = {"nav_versions", "nav_display", "nav_saves", "settings"};
+            final int[] cel = {WERSJE, EKRAN, ZAPISY, USTAWIENIA};
+            for (int i = 0; i < 4; i++) {
+                final int c = cel[i];
+                String tyt = t(kl[i]);
+                if (c == USTAWIENIA && Aktualizacje.czeka(this)) tyt += "  •";
+                kor.addView(Ui.wiersz(this, em[i], tyt, null, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Baza.idz(MainActivity.this, c);
+                    }
+                }));
+            }
+            kor.addView(stopka);
+        } else if (poz) {
             LinearLayout lewa = new LinearLayout(this);
             lewa.setOrientation(LinearLayout.VERTICAL);
             lewa.addView(hero);
@@ -196,10 +221,12 @@ public final class MainActivity extends Baza {
         cien.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xA0000000, 0x00000000, 0x00000000}));
         h.addView(cien, Ui.pelny());
         // stala wysokosc: pionowa kreska (View z MATCH_PARENT) inaczej rozciaga przycisk na cala karte
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));   // na dole - zeby nie zaslaniac zdjecia
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(Ui.zegarek ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT,
+                Ui.dp(this, Ui.zegarek ? 58 : 68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        int mz = Ui.zegarek ? 8 : 12;
+        sp.setMargins(Ui.dp(this, mz), 0, Ui.dp(this, mz), Ui.dp(this, Ui.zegarek ? 8 : 14));   // na dole - zeby nie zaslaniac zdjecia
         h.addView(przyciskStart(), sp);
-        h.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, poz ? 196 : 210)));
+        h.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, Ui.zegarek ? 150 : poz ? 196 : 210)));
         return h;
     }
 
@@ -223,7 +250,7 @@ public final class MainActivity extends Baza {
         final org.json.JSONObject akt = wkrotce ? null : Pobieranie.aktualizacjaGry(this);
         final LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.HORIZONTAL);
-        p.setMinimumWidth(Ui.dp(this, 290));
+        p.setMinimumWidth(Ui.zegarek ? 0 : Ui.dp(this, 290));
         p.setBackground(Ui.ksztalt(this, wkrotce ? Ui.mieszaj(Ui.AKCENT, 0xFF50545E, 0.75f) : Ui.AKCENT, 14, 0, 0));
         p.setElevation(Ui.dp(this, 6));
 
@@ -237,10 +264,12 @@ public final class MainActivity extends Baza {
         ik.setBackground(Ui.ksztalt(this, 0x33000000, 10, 0, 0));
         ik.setClipToOutline(true);
         glowny.addView(ik, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        if (Ui.zegarek) ik.setVisibility(View.GONE);     // zegarek: bez ikony - miejsce na napis
         LinearLayout kol = new LinearLayout(this);
         kol.setOrientation(LinearLayout.VERTICAL);
-        kol.setPaddingRelative(Ui.dp(this, 12), 0, 0, 0);
-        TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : akt != null ? "update_launch" : jest ? "launch" : "download_btn"), 20, Ui.NA_AKCENCIE, true);
+        kol.setPaddingRelative(Ui.dp(this, Ui.zegarek ? 4 : 12), 0, 0, 0);
+        TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : akt != null ? "update_launch" : jest ? "launch" : "download_btn"), Ui.zegarek ? 17 : 20, Ui.NA_AKCENCIE, true);
+        tyt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tyt.setLetterSpacing(0.04f);
         tyt.setIncludeFontPadding(false);     // Android 5: z odstepami czcionki 2 linie nie mieszcza sie w 68 dp
         tyt.setSingleLine(true);
@@ -259,6 +288,8 @@ public final class MainActivity extends Baza {
             public void onClick(View v) {
                 if (wkrotce) {
                     Ui.komunikat(MainActivity.this, t("soon"));
+                } else if (Ui.zegarek && !Gra.naZegarek(Gra.WERSJE[Gra.wybranaWersja(MainActivity.this)])) {
+                    Ui.info(MainActivity.this, t("watch_no_d"));     // wersja tylko na telefon - na zegarku sie wysypie
                 } else if (akt != null && Pobieranie.aktualizacjaGry(MainActivity.this) != null) {
                     aktualizujGre(Pobieranie.aktualizacjaGry(MainActivity.this));
                 } else if (akt != null) {
@@ -294,7 +325,7 @@ public final class MainActivity extends Baza {
                 pokazListe(p);
             }
         });
-        p.addView(strz, new LinearLayout.LayoutParams(Ui.dp(this, 46), ViewGroup.LayoutParams.MATCH_PARENT));
+        p.addView(strz, new LinearLayout.LayoutParams(Ui.dp(this, Ui.zegarek ? 36 : 46), ViewGroup.LayoutParams.MATCH_PARENT));
         return p;
     }
 

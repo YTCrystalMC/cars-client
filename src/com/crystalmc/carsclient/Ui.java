@@ -53,7 +53,7 @@ final class Ui {
     static void zastosuj(Context c) {
         SharedPreferences p = prefs(c);
         int motyw = p.getInt("motyw", MOTYW_DOMYSLNY);   // 0 systemowy, 1 jasny, 2 ciemny, 3 OLED (czysta czern)
-        int akcent = p.getInt("akcent", 0);        // indeks w AKCENTY
+        int akcent = p.getInt("akcent", AKCENT_DOMYSLNY);        // indeks w AKCENTY
         napisy = p.getBoolean("napisy", true);
         obrot = p.getBoolean("obrot", false);
         boolean noc = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -113,6 +113,35 @@ final class Ui {
         if (android.os.Build.VERSION.SDK_INT < 24)
             return ciemny ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
         return ciemny ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+    }
+
+    // ------------------------------------------------------------------ zegarek (Wear OS) - 15.12.2026
+
+    /** Client na zegarku (Wear OS): bez dolnego paska, menu na Starcie, mniejsza skala, odstep od okraglej krawedzi. */
+    static boolean zegarek, okragly, prawdziwyZegarek;
+
+    /** Debug "Watch Mode": 0 = automatycznie (wykrycie Wear OS), 1 = zawsze wlaczony, 2 = zawsze wylaczony. */
+    static int trybZegarka(Context c) {
+        return c.getSharedPreferences("cars_settings", Context.MODE_PRIVATE).getInt("tryb_zegarka", 0);
+    }
+    /** Zegarek: ekran ok. 206 dp to za malo na uklad telefonu - udajemy ok. 275 dp (wszystko o 1/4 mniejsze). */
+    static final float SKALA_ZEGARKA = 0.75f;
+
+    /** Konfiguracja z mniejsza skala dla zegarka (null = nie zegarek). */
+    static android.content.res.Configuration konfigZegarka(Context base) {
+        android.content.res.Configuration k = base.getResources().getConfiguration();
+        prawdziwyZegarek = (k.uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_WATCH
+                || base.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH);
+        int tryb = trybZegarka(base);
+        zegarek = tryb == 1 || (tryb == 0 && prawdziwyZegarek);
+        okragly = zegarek && android.os.Build.VERSION.SDK_INT >= 23 && k.isScreenRound();
+        if (!zegarek || !prawdziwyZegarek) return null;     // wymuszony na telefonie: uklad zegarka, ale bez zmniejszania
+        android.content.res.Configuration n = new android.content.res.Configuration(k);
+        n.densityDpi = Math.round(k.densityDpi * SKALA_ZEGARKA);
+        n.screenWidthDp = Math.round(k.screenWidthDp / SKALA_ZEGARKA);
+        n.screenHeightDp = Math.round(k.screenHeightDp / SKALA_ZEGARKA);
+        n.smallestScreenWidthDp = Math.round(k.smallestScreenWidthDp / SKALA_ZEGARKA);
+        return n;
     }
 
     static int dp(Context c, float v) {
@@ -234,6 +263,7 @@ final class Ui {
     /** Naglowek glownego ekranu (zakladki paska): tytul + szary dopisek. */
     static LinearLayout naglowek(Activity a, String tytul, String dopisek) {
         kierunek(a);
+        if (zegarek) dopisek = null;     // zegarek: sam tytul (dopisek obok sie nie miesci)
         LinearLayout p = new LinearLayout(a);
         p.setOrientation(LinearLayout.HORIZONTAL);
         p.setGravity(Gravity.BOTTOM);
@@ -259,6 +289,7 @@ final class Ui {
     /** Wiersz ustawien: ikona, tytul, podtytul, strzalka. */
     /** Motyw, gdy uzytkownik nie wybral: 2 = ciemny (czarny). */
     static final int MOTYW_DOMYSLNY = 2;
+    static final int AKCENT_DOMYSLNY = 1;   // zielony (nie systemowy) - prosba uzytkownika 15.12
 
     /** Kolory znaczkow poziomu, monet i diamentow (Start, kopie zapasowe). */
     static final int POZIOM_TLO = 0xFFFFC233, POZIOM_ZNAK = 0xFF7A4A00, MONETY_TLO = 0xFFC99A2E, DIAMENTY_TLO = 0xFF4FC3F7;
@@ -293,18 +324,21 @@ final class Ui {
         LinearLayout w = new LinearLayout(c);
         w.setOrientation(LinearLayout.HORIZONTAL);
         w.setGravity(Gravity.CENTER_VERTICAL);
-        w.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+        // zegarek: mniejsze odstepy i ikona, bez strzalki - wiecej miejsca na tekst
+        w.setPadding(dp(c, zegarek ? 10 : 14), dp(c, zegarek ? 10 : 12), dp(c, zegarek ? 10 : 14), dp(c, zegarek ? 10 : 12));
         w.setBackground(klikalny(c, ksztalt(c, KARTA, 14, OBRYS, 1), 14));
-        TextView ik = tekst(c, ikona, 22, BIALY, false);
+        TextView ik = tekst(c, ikona, zegarek ? 18 : 22, BIALY, false);
         ik.setGravity(Gravity.CENTER);
-        w.addView(ik, new LinearLayout.LayoutParams(dp(c, 40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        w.addView(ik, new LinearLayout.LayoutParams(dp(c, zegarek ? 28 : 40), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout kol = new LinearLayout(c);
         kol.setOrientation(LinearLayout.VERTICAL);
-        kol.setPaddingRelative(dp(c, 10), 0, dp(c, 8), 0);
-        kol.addView(tekst(c, tytul, 16, BIALY, true));
-        if (podtytul != null) kol.addView(tekst(c, podtytul, 13, SZARY, false));
+        kol.setPaddingRelative(dp(c, zegarek ? 8 : 10), 0, dp(c, zegarek ? 0 : 8), 0);
+        kol.addView(tekst(c, tytul, zegarek ? 15 : 16, BIALY, true));
+        if (podtytul != null) kol.addView(tekst(c, podtytul, zegarek ? 12 : 13, SZARY, false));
         w.addView(kol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (klik != null) {
+        if (klik != null && zegarek) {
+            w.setOnClickListener(klik);
+        } else if (klik != null) {
             w.addView(tekst(c, Teksty.rtl(Gra.jezyk) ? "‹" : "›", 24, CIEMNOSZARY, false));
             w.setOnClickListener(klik);
         }
@@ -317,6 +351,7 @@ final class Ui {
     /** Karta z przelacznikiem: stukniecie w CALA karte przelacza (jak w ustawieniach Androida). */
     static LinearLayout opcjaWl(Context c, String tytul, String opis, boolean wl, View.OnClickListener klik) {
         View prz = przelacznik(c, wl, klik);
+        prz.setTag("przelacznik");          // opcja(): przelacznik zostaje z boku takze na zegarku
         prz.setClickable(false);           // dotyk przechodzi na karte (jedna animacja na calosci)
         prz.setOnClickListener(null);
         prz.setClickable(false);
@@ -331,14 +366,22 @@ final class Ui {
         LinearLayout w = new LinearLayout(c);
         w.setOrientation(LinearLayout.HORIZONTAL);
         w.setGravity(Gravity.CENTER_VERTICAL);
-        w.setPadding(dp(c, 14), dp(c, 11), dp(c, 12), dp(c, 11));
+        w.setPadding(dp(c, zegarek ? 11 : 14), dp(c, 11), dp(c, zegarek ? 10 : 12), dp(c, 11));
         w.setBackground(ksztalt(c, KARTA, 14, OBRYS, 1));
         LinearLayout kol = new LinearLayout(c);
         kol.setOrientation(LinearLayout.VERTICAL);
-        kol.addView(tekst(c, tytul, 15.5f, BIALY, true));
-        if (opis != null) kol.addView(tekst(c, opis, 12.5f, SZARY, false));
+        kol.addView(tekst(c, tytul, zegarek ? 14.5f : 15.5f, BIALY, true));
+        if (opis != null) kol.addView(tekst(c, opis, zegarek ? 12 : 12.5f, SZARY, false));
         w.addView(kol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (prawy != null) {
+        if (prawy != null && zegarek && !"przelacznik".equals(prawy.getTag())) {
+            // zegarek: przycisk / lista pod tekstem na cala szerokosc (obok sciskal tekst do 1 litery w linii)
+            w.setOrientation(LinearLayout.VERTICAL);
+            w.setGravity(Gravity.START);
+            kol.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(c, 8);
+            w.addView(prawy, lp);
+        } else if (prawy != null) {
             // zachowaj rozmiar kontrolki (przelacznik ma staly 46x26 dp)
             LinearLayout.LayoutParams lp = prawy.getLayoutParams() instanceof LinearLayout.LayoutParams
                     ? (LinearLayout.LayoutParams) prawy.getLayoutParams()
@@ -370,9 +413,10 @@ final class Ui {
     /** Przyciski segmentowe (np. Systemowy | Jasny | Ciemny). */
     static LinearLayout segmenty(Context c, String[] napisy, int wybrany, final Wybor wybor) {
         LinearLayout s = new LinearLayout(c);
-        s.setOrientation(LinearLayout.HORIZONTAL);
+        s.setOrientation(zegarek ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         s.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         s.setBackground(ksztalt(c, TLO2, 10, OBRYS, 1));
+        LinearLayout rzad = null;
         for (int i = 0; i < napisy.length; i++) {
             final int nr = i;
             boolean w = i == wybrany;
@@ -386,7 +430,17 @@ final class Ui {
                     wybor.wybrano(nr);
                 }
             });
-            s.addView(t);
+            if (zegarek) {      // zegarek: po 2 w rzedzie, rowne szerokosci
+                if (i % 2 == 0) {
+                    rzad = new LinearLayout(c);
+                    s.addView(rzad);
+                }
+                t.setSingleLine(true);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                rzad.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            } else {
+                s.addView(t);
+            }
         }
         return s;
     }
@@ -394,7 +448,7 @@ final class Ui {
     /** Karta opcji z przyciskami segmentowymi; gdy ekran waski (pionowo) - przyciski pod opisem, na cala szerokosc. */
     static LinearLayout opcjaSegmenty(Context c, String tytul, String opis, LinearLayout seg) {
         if (c.getResources().getConfiguration().screenWidthDp >= 640) return opcja(c, tytul, opis, seg);
-        for (int i = 0; i < seg.getChildCount(); i++) {
+        if (!zegarek) for (int i = 0; i < seg.getChildCount(); i++) {     // zegarek: segmenty juz w rzedach po 2
             View s = seg.getChildAt(i);
             s.setPadding(dp(c, 4), dp(c, 7), dp(c, 4), dp(c, 7));
             s.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));

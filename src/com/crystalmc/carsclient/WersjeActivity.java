@@ -37,9 +37,62 @@ public final class WersjeActivity extends Baza {
         return WERSJE;
     }
 
+    /** Odinstalowywana gra i wybor sprzed niej: po odinstalowaniu Start wraca do zainstalowanej gry, po anulowaniu - do poprzedniego wyboru. */
+    private String pakietOdinst, wybranaPrzed;
+    private long czasOdinst;
+
+    /**
+     * Instalacja / odinstalowanie gry: system konczy je chwile PO powrocie do Clienta (onResume lapal gre w polowie
+     * usuwania - kafelek "Wersja oficjalna" + "Odinstaluj" po odinstalowaniu). Odswiezamy po komunikacie systemu.
+     */
+    private final android.content.BroadcastReceiver zmianaGier = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent i) {
+            String p = i.getData() != null ? i.getData().getSchemeSpecificPart() : null;
+            if (p == null || !(Gra.P134.equals(p) || Gra.P110.equals(p))) return;
+            poOdinstalowaniu(Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction()) && !i.getBooleanExtra(Intent.EXTRA_REPLACING, false));
+            zbuduj();
+        }
+    };
+
+    /** Po odinstalowaniu Start wraca do zainstalowanej gry; gdy gra zostala (anulowano) - poprzedni wybor. */
+    private void poOdinstalowaniu(boolean usunieto) {
+        if (pakietOdinst == null) return;
+        if (System.currentTimeMillis() - czasOdinst > 60000) {     // dawno - anulowane, wybor zostaje jak jest
+            pakietOdinst = null;
+            return;
+        }
+        if (usunieto || !Gra.jest(this, pakietOdinst)) {
+            Gra.wybrana = "";
+            pakietOdinst = null;
+        } else {
+            Gra.wybrana = wybranaPrzed;     // na razie jest - komunikat o usunieciu moze jeszcze przyjsc
+        }
+        Gra.wczytaj(this);
+    }
+
+    @Override
+    protected void onPause() {
+        try {
+            unregisterReceiver(zmianaGier);
+        } catch (Throwable ignored) {
+        }
+        super.onPause();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        android.content.IntentFilter f = new android.content.IntentFilter();
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        f.addDataScheme("package");
+        try {
+            registerReceiver(zmianaGier, f);
+        } catch (Throwable ignored) {
+        }
+        poOdinstalowaniu(false);
         zbuduj();
         Statystyki.odswiez(this, new Runnable() {   // odswieza tez numer latki zainstalowanej gry
             @Override
@@ -61,7 +114,7 @@ public final class WersjeActivity extends Baza {
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         kor.addView(Ui.naglowek(this, t("nav_versions"), t("versions_sub")));
 
-        int kolumny = poziomo() ? 4 : 2;
+        int kolumny = Ui.zegarek ? 1 : poziomo() ? 4 : 2;
         LinearLayout siatka = new LinearLayout(this);
         siatka.setOrientation(LinearLayout.VERTICAL);
         siatka.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 14));
@@ -173,9 +226,12 @@ public final class WersjeActivity extends Baza {
         }
         k.addView(chipy);
 
+        final boolean bezZegarka = Ui.zegarek && dostepna && !Gra.naZegarek(nazwa);
         TextView stan;
-        if (zainst) {
-            stan = Ui.tekst(this, "✓ " + t(oficjalna ? "official_ver" : "installed"), 12, Ui.AKCENT, true);
+        if (bezZegarka && !zainst) {
+            stan = Ui.tekst(this, "⌚ " + t("watch_no"), 12, Ui.OSTRZ_TEKST, true);
+        } else if (zainst) {
+            stan = Ui.tekst(this, "✓ " + t(oficjalna ? "official_ver" : "installed") + (bezZegarka ? "\n⌚ " + t("watch_no") : ""), 12, Ui.AKCENT, true);
         } else if (dostepna && bity == Gra.bityZalecane()) {
             stan = Ui.tekst(this, "★ " + t("recommended"), 12, Ui.SZARY, false);
         } else {
@@ -195,6 +251,15 @@ public final class WersjeActivity extends Baza {
                     odinstaluj(pakiet, nazwa);
                 }
             });
+        } else if (bezZegarka) {
+            // wersja tylko na telefon: zamiast pobierania wyjasnienie
+            b = Ui.przycisk(this, t("watch_no"), false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Ui.info(WersjeActivity.this, t("watch_no_d"));
+                }
+            });
+            b.setAlpha(0.6f);
         } else if (dostepna) {
             boolean moze = Gra.mozna(bity);
             final int bb = bity;
@@ -210,6 +275,18 @@ public final class WersjeActivity extends Baza {
             b.setEnabled(false);
         }
         k.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (zainst) {
+            // caly kafelek zainstalowanej wersji (poza przyciskiem): wybierz ja i wroc na Start
+            k.setBackground(Ui.klikalny(this, k.getBackground(), 14));
+            k.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Gra.wybrana = nazwa;
+                    Gra.wczytaj(WersjeActivity.this);
+                    Baza.idz(WersjeActivity.this, Baza.START);
+                }
+            });
+        }
         return k;
     }
 
@@ -255,7 +332,13 @@ public final class WersjeActivity extends Baza {
 
     /** Najpierw propozycja kopii zapisu, potem systemowe odinstalowanie. */
     private void odinstaluj(final String pakiet, String nazwa) {
+        if (!Gra.jest(this, pakiet)) {        // juz odinstalowana (lista sprzed chwili) - system pokazalby sama nazwe pakietu
+            zbuduj();
+            return;
+        }
         // kopia i zapisy dotycza gry wybranej na Starcie - przelaczamy sie na odinstalowywana
+        wybranaPrzed = Gra.wybrana;
+        pakietOdinst = pakiet;
         Gra.wybrana = nazwa;
         Gra.wczytaj(this);
         final int st = Gra.stan(this);
@@ -273,6 +356,7 @@ public final class WersjeActivity extends Baza {
                     @Override
                     public void onClick(DialogInterface d, int i) {
                         try {
+                            czasOdinst = System.currentTimeMillis();
                             startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pakiet)));
                         } catch (Throwable e) {
                             Ui.komunikat(WersjeActivity.this, String.valueOf(e));

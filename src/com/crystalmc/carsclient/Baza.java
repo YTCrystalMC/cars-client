@@ -64,6 +64,13 @@ abstract class Baza extends Activity {
     protected abstract int zakladka();
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(base);
+        android.content.res.Configuration z = Ui.konfigZegarka(base);
+        if (z != null) applyOverrideConfiguration(z);
+    }
+
+    @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Gra.wczytaj(this);
@@ -88,6 +95,7 @@ abstract class Baza extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        UslugaPobierania.naEkranie(this);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(ekran, null);
     }
 
@@ -95,10 +103,12 @@ abstract class Baza extends Activity {
     protected void onStop() {
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(ekran);
         super.onStop();
+        UslugaPobierania.widoczne = Math.max(0, UslugaPobierania.widoczne - 1);
     }
 
     static void ustawObrot(Activity a) {
-        a.setRequestedOrientation(Ui.obrot ? ActivityInfo.SCREEN_ORIENTATION_SENSOR : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        a.setRequestedOrientation(Ui.zegarek ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : Ui.obrot ? ActivityInfo.SCREEN_ORIENTATION_SENSOR : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     @Override
@@ -155,6 +165,7 @@ abstract class Baza extends Activity {
     }
 
     private View powloka(View tresc) {
+        if (Ui.zegarek) return powlokaZegarka(tresc);
         boolean poz = poziomo();
         tresc.setFitsSystemWindows(false);
         LinearLayout kor = new LinearLayout(this);
@@ -201,6 +212,27 @@ abstract class Baza extends Activity {
                 return wi;
             }
         });
+        return caly;
+    }
+
+    /**
+     * Zegarek: bez paska nawigacji (menu jest na Starcie, "wstecz" = przycisk / przesuniecie z lewej krawedzi),
+     * tresc odsunieta od okraglej krawedzi; przewijana lista moze wjezdzac pod krawedz (clipToPadding false).
+     */
+    private View powlokaZegarka(View tresc) {
+        pasNaw = null;
+        ikony.clear();
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int bok = Ui.okragly ? Math.round(m.widthPixels * 0.045f) : Ui.dp(this, 2);
+        int gora = Ui.okragly ? Math.round(m.heightPixels * 0.10f) : Ui.dp(this, 6);
+        tresc.setFitsSystemWindows(false);
+        tresc.setPadding(bok, gora, bok, gora * 2);
+        if (tresc instanceof ViewGroup) ((ViewGroup) tresc).setClipToPadding(false);
+        tresc.setVerticalScrollBarEnabled(false);
+        FrameLayout caly = new FrameLayout(this);
+        caly.setBackgroundColor(Ui.TLO);
+        caly.addView(tresc, Ui.pelny());
+        if (!Ui.okragly) caly.setFitsSystemWindows(true);    // prostokatny ekran / tryb wymuszony na telefonie: odstep od paskow systemu
         return caly;
     }
 
@@ -295,6 +327,7 @@ abstract class Baza extends Activity {
 
     /** Przesuwanie dziala tylko na glownych ekranach zakladek (nie w podekranach, np. kopiach czy folderze). */
     private boolean przesuwanie() {
+        if (Ui.zegarek) return false;      // na zegarku przesuniecie w prawo = systemowe "wstecz"
         int z = zakladka();
         return !poziomo() && z >= 0 && z < KLASY.length && KLASY[z] == getClass() && !getIntent().hasExtra("folder");
     }

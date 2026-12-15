@@ -87,10 +87,14 @@ final class OknoPobierania {
             for (String z : zmiany) lista.append(lista.length() > 0 ? "\n" : "").append("•  ").append(z);
             TextView lt = Ui.tekst(a, lista.toString(), 14, Ui.BIALY, false);
             lt.setLineSpacing(Ui.dp(a, 3), 1f);
-            ScrollView sv = new ScrollView(a);
-            sv.addView(lt);
-            int maks = Math.max(Ui.dp(a, 70), a.getResources().getDisplayMetrics().heightPixels / 4);
-            k.addView(new Ograniczony(a, sv, maks));
+            if (Ui.zegarek) {
+                k.addView(lt);       // zegarek: cale okno sie przewija - bez drugiego przewijania w srodku
+            } else {
+                ScrollView sv = new ScrollView(a);
+                sv.addView(lt);
+                int maks = Math.max(Ui.dp(a, 70), a.getResources().getDisplayMetrics().heightPixels / 4);
+                k.addView(new Ograniczony(a, sv, maks));
+            }
         }
 
         // --- rozmiar / data
@@ -110,12 +114,25 @@ final class OknoPobierania {
         k.addView(dol);
         przyciski(a);
 
-        d.setContentView(k);
+        if (Ui.zegarek) {
+            // zegarek: cale okno przewijane (przyciski zawsze da sie dosiegnac), odsuniete od okraglej krawedzi
+            ScrollView sw = new ScrollView(a);
+            sw.setVerticalScrollBarEnabled(false);
+            sw.setClipToPadding(false);
+            int bok = Math.round(a.getResources().getDisplayMetrics().widthPixels * (Ui.okragly ? 0.07f : 0.02f));
+            sw.setPadding(bok, bok * 2, bok, bok * 3);
+            sw.addView(k);
+            d.setContentView(sw);
+        } else {
+            d.setContentView(k);
+        }
         d.setCanceledOnTouchOutside(false);
         Window okno = d.getWindow();
         if (okno != null) okno.setBackgroundDrawable(new ColorDrawable(0));
         d.show();
-        if (okno != null) {
+        if (okno != null && Ui.zegarek) {
+            okno.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        } else if (okno != null) {
             int sz = Math.min(a.getResources().getDisplayMetrics().widthPixels - Ui.dp(a, 32), Ui.dp(a, 500));
             okno.setLayout(sz, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
@@ -128,6 +145,7 @@ final class OknoPobierania {
         d.setCancelable(true);
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
+        if (Ui.zegarek) r.setOrientation(LinearLayout.VERTICAL);    // zegarek: przyciski jeden pod drugim, na cala szerokosc
         TextView igDol = null;
         if (ignoruj != null) {
             TextView ig = Ui.tekst(a, Teksty.t(j, "ignore_ver"), 13.5f, Ui.SZARY, true);
@@ -141,15 +159,18 @@ final class OknoPobierania {
             });
             igDol = ig;
         }
-        r.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
-        r.addView(Ui.przycisk(a, Teksty.t(j, "later"), false, new View.OnClickListener() {
+        if (!Ui.zegarek) r.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
+        TextView pozniej = Ui.przycisk(a, Teksty.t(j, "later"), false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 d.dismiss();
             }
-        }));
-        r.addView(new View(a), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
-        r.addView(Ui.przycisk(a, glowny != null ? glowny : Teksty.t(j, "update_btn"), true, new View.OnClickListener() {
+        });
+        if (!Ui.zegarek) {
+            r.addView(pozniej);
+            r.addView(new View(a), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+        }
+        TextView glownyPrz = Ui.przycisk(a, glowny != null ? glowny : Teksty.t(j, "update_btn"), true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (test) {
@@ -163,7 +184,15 @@ final class OknoPobierania {
                     }
                 });
             }
-        }));
+        });
+        if (Ui.zegarek) {
+            r.addView(glownyPrz, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.topMargin = Ui.dp(a, 8);
+            r.addView(pozniej, pp);
+        } else {
+            r.addView(glownyPrz);
+        }
         dol.addView(r);
         if (igDol != null) {
             igDol.setGravity(Gravity.CENTER);
@@ -203,7 +232,24 @@ final class OknoPobierania {
         pr.addView(anuluj);
         dol.addView(pr);
 
-        final Pobieranie.Postep p = new Pobieranie.Postep() {
+        if (zadanie != null && zadanie.gra) {
+            // gra: mozna wyjsc z Clienta - pobieranie idzie dalej, postep w powiadomieniu
+            final TextView ukryj = Ui.przycisk(a, Teksty.t(j, "hide"), false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    d.dismiss();
+                }
+            });
+            pr.addView(ukryj, 0);
+            pr.addView(new View(a), 1, new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+            if (!Pobieranie.mamPowiadomienia(a) && (zadanie.metoda == Pobieranie.ROOT || zadanie.metoda == Pobieranie.SHIZUKU)) {
+                Pobieranie.dajSobiePowiadomienia(a, zadanie.metoda);     // root/Shizuku: bez pytania
+            } else if (!Pobieranie.mamPowiadomienia(a) && !Gra.ustawieniaAplikacji(a).getBoolean("pyt_powiad", false)) {
+                Gra.ustawieniaAplikacji(a).edit().putBoolean("pyt_powiad", true).apply();
+                a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 78);
+            }
+        }
+        final Pobieranie.Postep p0 = new Pobieranie.Postep() {
             @Override
             public void etap(int e) {
                 String[] k = {"st_downloading", "st_verifying", "st_installing", "st_installing"};
@@ -228,6 +274,7 @@ final class OknoPobierania {
             public void koniec(boolean ok, String blad, boolean anulowano) {
                 if (!d.isShowing()) return;
                 if (anulowano) {
+                    przerwij[0] = false;
                     przyciski(a);
                     return;
                 }
@@ -235,8 +282,9 @@ final class OknoPobierania {
                 wynik(a, ok, blad);
             }
         };
+        final Pobieranie.Postep p = zadanie != null && zadanie.gra ? UslugaPobierania.owin(a, zadanie, ikona, przerwij, test, p0) : p0;
         if (test) {
-            udawaj(p);
+            udawaj(p, przerwij);
             return;
         }
         Pobieranie.start(a, zadanie, p, przerwij);
@@ -275,17 +323,20 @@ final class OknoPobierania {
     }
 
     /** Menu debug: animacja bez pobierania. */
-    private void udawaj(final Pobieranie.Postep p) {
+    private void udawaj(final Pobieranie.Postep p, final boolean[] przerwij) {
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         final long start = System.currentTimeMillis();
         h.post(new Runnable() {
             @Override
             public void run() {
-                if (!d.isShowing()) return;
-                float f = (System.currentTimeMillis() - start) / 10000f;
+                if (przerwij[0]) {
+                    p.koniec(false, null, true);
+                    return;
+                }
+                float f = (System.currentTimeMillis() - start) / 40000f;   // 40 s - zeby zdazyc wyjsc z Clienta
                 if (f < 1f) {
                     p.pasek(f, (long) (f * 380e6), (long) 380e6);
-                    h.postDelayed(this, 50);
+                    h.postDelayed(this, 100);
                 } else if (f < 1.25f) {
                     p.etap(Pobieranie.Postep.INSTALOWANIE);
                     p.pasek(-1, 0, 0);

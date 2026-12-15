@@ -84,6 +84,7 @@ public final class KopieActivity extends Baza {
         super.onResume();
         Gra.wczytaj(this);
         zbuduj();
+        if (autoPakiet == null && folder == null) Lustro.popros(this);
         if (autoPakiet != null) wczytajAutomatyczne();
         else if (folder == null) wczytajLiczbyAuto();
         if (getIntent().getBooleanExtra("przenies", false)) {   // z ekranu Zapisy: od razu okno przeniesienia
@@ -104,10 +105,90 @@ public final class KopieActivity extends Baza {
         return katalog(c, Gra.PAKIET);
     }
 
+    /** Od 15.12: jeden wspolny katalog kopii dla wszystkich wersji (wersja gry jest zapisana w samej kopii). */
     static File katalog(android.content.Context c, String pakiet) {
-        File k = new File(c.getFilesDir(), Gra.klucz(KATALOG, pakiet));   // zapisy 1.3.4d i 1.1.0g osobno
+        File k = new File(c.getFilesDir(), KATALOG);
         k.mkdirs();
+        scal(c, k);
         return k;
+    }
+
+    private static boolean scalone = false;
+
+    /** Jednorazowo: kopie i foldery ze starego katalogu 1.1.0g (kopie_110) do wspolnego. Foldery o tej samej nazwie - laczy. */
+    private static synchronized void scal(android.content.Context c, File cel) {
+        if (scalone) return;
+        scalone = true;
+        File stary = new File(c.getFilesDir(), KATALOG + "_110");
+        File[] w = stary.listFiles();
+        if (w == null) return;
+        try {
+            for (File f : w) {
+                if (f.isFile() && f.getName().endsWith(".zip")) {
+                    przenies(f, cel);
+                } else if (f.isDirectory() && f.getName().startsWith("f_")) {
+                    String nazwa = nazwaFolderu(f);
+                    File doc = null;
+                    File[] jest = cel.listFiles();
+                    if (jest != null) for (File g : jest)
+                        if (g.isDirectory() && g.getName().startsWith("f_") && nazwaFolderu(g).equalsIgnoreCase(nazwa)) doc = g;
+                    if (doc == null) {
+                        doc = new File(cel, f.getName());
+                        for (long nr = System.currentTimeMillis(); doc.exists(); nr++) doc = new File(cel, "f_" + nr);
+                        if (f.renameTo(doc)) continue;
+                        doc.mkdirs();
+                        zapiszTekst(new File(doc, "folder.name"), nazwa);
+                    }
+                    for (File z : moje(f)) przenies(z, doc);
+                    //noinspection ResultOfMethodCallIgnored
+                    new File(f, "folder.name").delete();
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            stary.delete();       // tylko gdy pusty
+        } catch (Throwable ignored) {
+            // nie udalo sie przeniesc wszystkiego - reszta zostaje w starym katalogu, sprobujemy przy nastepnym uruchomieniu
+            scalone = false;
+        }
+    }
+
+    /** Gra, z ktorej pochodzi kopia (po wersji zapisanej w ZIP). */
+    static String pakietDla(String wersja) {
+        return wersja != null && wersja.startsWith("1.1") ? Gra.P110 : Gra.P134;
+    }
+
+    interface WyborGry {
+        void wybrano(String pakiet);
+    }
+
+    /** Do ktorej (z ktorej) gry: jedna zainstalowana - od razu; kilka - lista (domyslna pierwsza). */
+    private void wybierzGre(String tytul, String domyslny, final WyborGry cb) {
+        final java.util.List<String> gry = pakietyAuto();
+        if (gry.isEmpty()) {
+            int s = Gra.stan(this, domyslny);
+            if (s == Gra.BRAK_GRY || s == Gra.OK) Ui.info(this, t("need_ours"));
+            else Ui.bladGry(this, s);
+            return;
+        }
+        if (gry.size() == 1) {
+            cb.wybrano(gry.get(0));
+            return;
+        }
+        if (gry.remove(domyslny)) gry.add(0, domyslny);
+        String[] nazwy = new String[gry.size()];
+        for (int i = 0; i < nazwy.length; i++) nazwy[i] = nazwaGry(gry.get(i)) + (i == 0 && gry.get(i).equals(domyslny) ? "  ★" : "");
+        new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle(tytul)
+                .setItems(nazwy, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int k) {
+                        cb.wybrano(gry.get(k));
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
     }
 
     /** Moje kopie, najnowsza pierwsza. */
@@ -600,6 +681,13 @@ public final class KopieActivity extends Baza {
             zbudujAuto(sv, kor, przewiniecie);
             return;
         }
+        // Android 5-9: lustro "Moich kopii" w Documents/Cars Client (zostaje po odinstalowaniu Clienta)
+        Lustro.synchronizuj(this, katalog(this), new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) zbuduj();
+            }
+        });
         TextView wiecej = null;
         if (folder != null) {
             wiecej = Ui.okragly(this, "⋮", 22);
@@ -674,7 +762,8 @@ public final class KopieActivity extends Baza {
             final String nazwa = nazwaUzytkownika(f);
             final KopiaInfo inf = opis(f);
             final String tytul = nazwa != null ? nazwa : data(f.getName());
-            String opis = (nazwa != null ? data(f.getName()) + " · " : "")
+            String opis = (inf.wersjaGry() != null ? "Cars " + inf.wersjaGry() + " · " : "")
+                    + (nazwa != null ? data(f.getName()) + " · " : "")
                     + (inf.pliki >= 0 ? String.format(t("files_count"), inf.pliki) + " · " : "⚠ ") + rozmiar(f.length());
             l.addView(wierszKopii("💾", tytul, opis, inf, new View.OnClickListener() {
                 @Override
@@ -744,22 +833,39 @@ public final class KopieActivity extends Baza {
                 return wiek(a) - wiek(b);   // od najnowszej
             }
         });
-        final String cel = gry.get(0);
+        // krok 1: z ktorej gry (taka, dla ktorej jest nowsza zainstalowana)
         final java.util.ArrayList<String> zrodla = new java.util.ArrayList<>();
-        for (String p : gry) if (wiek(p) > wiek(cel)) zrodla.add(p);
+        for (String p : gry) if (wiek(p) > wiek(gry.get(0))) zrodla.add(p);
         if (zrodla.isEmpty()) return;
-        if (zrodla.size() == 1) {
-            przeniesZapis(zrodla.get(0), cel);
-            return;
-        }
+        java.util.Collections.reverse(zrodla);   // od najstarszej
+        // zawsze oba kroki (skad -> dokad), nawet gdy wybor jest jeden - uzytkownik widzi, co sie dzieje
         String[] nazwy = new String[zrodla.size()];
-        for (int i = 0; i < nazwy.length; i++) nazwy[i] = nazwaGry(zrodla.get(i)) + "  →  " + nazwaGry(cel);
+        for (int i = 0; i < nazwy.length; i++) nazwy[i] = nazwaGry(zrodla.get(i));
         new AlertDialog.Builder(this, Ui.dialog())
-                .setTitle(t("save_move_pick"))
+                .setTitle(t("save_move_from"))
                 .setItems(nazwy, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int k) {
-                        przeniesZapis(zrodla.get(k), cel);
+                        wybierzCel(zrodla.get(k), gry);
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
+    }
+
+    /** Krok 2: do ktorej nowszej gry. */
+    private void wybierzCel(final String zrodlo, java.util.List<String> gry) {
+        final java.util.ArrayList<String> cele = new java.util.ArrayList<>();
+        for (String p : gry) if (wiek(p) < wiek(zrodlo)) cele.add(p);   // od najnowszej
+        if (cele.isEmpty()) return;
+        String[] nazwy = new String[cele.size()];
+        for (int i = 0; i < nazwy.length; i++) nazwy[i] = nazwaGry(zrodlo) + "  →  " + nazwaGry(cele.get(i));
+        new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle(t("save_move_to"))
+                .setItems(nazwy, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int k) {
+                        przeniesZapis(zrodlo, cele.get(k));
                     }
                 })
                 .setNegativeButton(t("cancel"), null)
@@ -782,10 +888,22 @@ public final class KopieActivity extends Baza {
                 .setPositiveButton("OK", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int i) {
+                        przeniesTeraz(zrodlo, cel, nazwaCelu);
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
+    }
+
+    private void przeniesTeraz(final String zrodlo, final String cel, final String nazwaCelu) {
                         wywolaj(zrodlo, "eksport", null, 2, new Gra.Wynik() {
                             @Override
                             public void gotowe(Bundle b) {
                                 byte[] zip = b.getByteArray("zip");
+                                if ((zip == null || Oficjalna.sprawdzZip(zip) < 0) && b.getInt("pliki") == 0) {
+                                    Ui.info(KopieActivity.this, t("no_save_yet"));
+                                    return;
+                                }
                                 if (zip == null || Oficjalna.sprawdzZip(zip) < 0) {
                                     Ui.bladZRaportem(KopieActivity.this, t("failed"), "move: empty save (" + b.getInt("pliki") + " files)");
                                     return;
@@ -803,11 +921,8 @@ public final class KopieActivity extends Baza {
                                 });
                             }
                         });
-                    }
-                })
-                .setNegativeButton(t("cancel"), null)
-                .show();
     }
+
 
     /** "Cars 1.3.4d" - wersja zainstalowanej gry. */
     private String nazwaGry(String p) {
@@ -986,7 +1101,20 @@ public final class KopieActivity extends Baza {
     // ------------------------------------------------------------------ tworzenie kopii
 
     private void utworz() {
-        if (!sprawdzGre()) return;
+        wybierzGre(t("pick_game_from"), Gra.PAKIET, new WyborGry() {
+            @Override
+            public void wybrano(String p) {
+                utworz(p);
+            }
+        });
+    }
+
+    private void utworz(final String zrodlo) {
+        int s = Gra.stan(this, zrodlo);
+        if (s != Gra.OK) {
+            Ui.bladGry(this, s);
+            return;
+        }
         final EditText pole = pole(t("backup_name_hint"), "");
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(t("backup_create"))
@@ -996,11 +1124,15 @@ public final class KopieActivity extends Baza {
                     @Override
                     public void onClick(DialogInterface d, int i) {
                         final String nazwa = pole.getText().toString();
-                        wywolaj("eksport", null, 2, new Gra.Wynik() {
+                        wywolaj(zrodlo, "eksport", null, 2, new Gra.Wynik() {
                             @Override
                             public void gotowe(Bundle b) {
                                 byte[] zip = b.getByteArray("zip");
                                 int n = zip == null ? -1 : Oficjalna.sprawdzZip(zip);
+                                if (n < 0 && b.getInt("pliki") == 0) {
+                                    Ui.info(KopieActivity.this, t("no_save_yet"));     // swiezo zainstalowana gra
+                                    return;
+                                }
                                 if (n < 0) {
                                     Ui.bladZRaportem(KopieActivity.this, t("failed"), "backup: empty save (" + b.getInt("pliki") + " files)");
                                     return;
@@ -1030,30 +1162,10 @@ public final class KopieActivity extends Baza {
                     @Override
                     public void onClick(DialogInterface d, int k) {
                         if (k == 0) {
-                            if (!sprawdzGre()) return;
-                            zastap(opis, new Runnable() {
+                            wybierzGre(t("pick_game_to"), pakietDla(inf.wersjaGry()), new WyborGry() {
                                 @Override
-                                public void run() {
-                                    final byte[] zip;
-                                    try {
-                                        zip = czytaj(f);
-                                    } catch (Throwable e) {
-                                        Ui.bladZRaportem(KopieActivity.this, t("failed"), "read backup: " + e);
-                                        return;
-                                    }
-                                    if (Oficjalna.sprawdzZip(zip) < 0) {
-                                        Ui.info(KopieActivity.this, t("not_cars_zip"));
-                                        return;
-                                    }
-                                    Bundle dane = new Bundle();
-                                    dane.putByteArray("zip", zip);
-                                    dane.putString("powod", "before_restore");  // gra 10b: kopia automatyczna "przed zastapieniem"
-                                    wywolaj("import", dane, 2, new Gra.Wynik() {
-                                        @Override
-                                        public void gotowe(Bundle b) {
-                                            zastapiono(b.getInt("pliki"));
-                                        }
-                                    });
+                                public void wybrano(String p) {
+                                    wczytajDo(p, f, opis);
                                 }
                             });
                         } else if (k == 1) {
@@ -1082,6 +1194,44 @@ public final class KopieActivity extends Baza {
                 .setNegativeButton(t("cancel"), null)
                 .show();
     }
+
+    /** Wczytuje moja kopie do wybranej gry (zastepuje jej zapis; gra robi wczesniej kopie "przed zastapieniem"). */
+    private void wczytajDo(final String cel, final File f, final String opis) {
+        int s = Gra.stan(this, cel);
+        if (s != Gra.OK) {
+            Ui.bladGry(this, s);
+            return;
+        }
+        final String gdzie = opis + "  →  " + nazwaGry(cel);
+            zastap(gdzie, new Runnable() {
+                @Override
+                public void run() {
+                    final byte[] zip;
+                    try {
+                        zip = czytaj(f);
+                    } catch (Throwable e) {
+                        Ui.bladZRaportem(KopieActivity.this, t("failed"), "read backup: " + e);
+                        return;
+                    }
+                    if (Oficjalna.sprawdzZip(zip) < 0) {
+                        Ui.info(KopieActivity.this, t("not_cars_zip"));
+                        return;
+                    }
+                    final Bundle dane = new Bundle();
+                    dane.putByteArray("zip", zip);
+                    dane.putString("powod", "before_restore");  // gra 10b: kopia automatyczna "przed zastapieniem"
+                    wywolaj(cel, "import", dane, 2, new Gra.Wynik() {
+                        @Override
+                        public void gotowe(Bundle b) {
+                            celZastapienia = cel;
+                            zastapiono(b.getInt("pliki"));
+                        }
+                    });
+                }
+            });
+    }
+
+    private String celZastapienia = null;   // gra, do ktorej wczytano moja kopie (dla "Graj")
 
     private void menuAutomatycznej(final String nazwa, final String opis, final String nazwaKopii) {
         String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "💾  " + t("save_to_mine"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
@@ -1210,16 +1360,19 @@ public final class KopieActivity extends Baza {
     }
 
     private void zastapiono(int pliki) {
-        wczytajAutomatyczne();
+        final String gra = celZastapienia != null ? celZastapienia : pakiet();
+        celZastapienia = null;
+        if (autoPakiet != null) wczytajAutomatyczne();
+        else wczytajLiczbyAuto();
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle("Cars Client")
                 .setMessage(String.format(t("replaced"), pliki))
                 .setPositiveButton("▶  " + t("play"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int i) {
-                        if (!pakiet().equals(Gra.PAKIET)) {   // kopia innej gry niz wybrana na Starcie - grac w te
-                            String w = Gra.wersja(KopieActivity.this, pakiet());
-                            Gra.wybrana = Gra.P110.equals(pakiet()) ? Gra.W110 : w != null ? w : "";
+                        if (!gra.equals(Gra.PAKIET)) {   // kopia innej gry niz wybrana na Starcie - grac w te
+                            String w = Gra.wersja(KopieActivity.this, gra);
+                            Gra.wybrana = Gra.P110.equals(gra) ? Gra.W110 : w != null ? w : "";
                             Gra.wczytaj(KopieActivity.this);
                         }
                         Gra.uruchom(KopieActivity.this);
@@ -1242,6 +1395,12 @@ public final class KopieActivity extends Baza {
         } catch (Throwable e) {
             Ui.bladZRaportem(this, t("failed"), "CREATE_DOCUMENT: " + e);
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int kod, String[] prawa, int[] wyniki) {
+        super.onRequestPermissionsResult(kod, prawa, wyniki);
+        if (kod == Lustro.PROSBA) zbuduj();   // zgoda -> pierwsza synchronizacja lustra
     }
 
     @Override

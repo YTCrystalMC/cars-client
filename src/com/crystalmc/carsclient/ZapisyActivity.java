@@ -42,11 +42,18 @@ public final class ZapisyActivity extends Baza {
         Ui.motyw(this);
     }
 
+    /** Start -> "to oficjalna gra": od razu kopiowanie zapisu z oficjalnej gry (oszczedza klikniecie). */
+    static boolean odRazuOficjalna;
+
     @Override
     protected void onResume() {
         super.onResume();
         Gra.wczytaj(this);
         zbuduj();
+        if (odRazuOficjalna) {
+            odRazuOficjalna = false;
+            oficjalna();
+        }
     }
 
 

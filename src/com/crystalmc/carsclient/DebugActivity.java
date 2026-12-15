@@ -135,6 +135,10 @@ public final class DebugActivity extends Baza {
                     }
                 };
                 o.test = true;
+                Pobieranie.Zadanie z = new Pobieranie.Zadanie();   // 15.12: udawane pobieranie tez w powiadomieniu
+                z.opis = "Cars 1.1.0g · 32-bit";
+                z.gra = true;
+                o.zadanie = z;
                 o.pokaz(DebugActivity.this);
             }
         });
@@ -143,6 +147,17 @@ public final class DebugActivity extends Baza {
             @Override
             public void onClick(View v) {
                 Gra.ustawieniaAplikacji(DebugActivity.this).edit().putBoolean("test_akt_gry", !udawaj).apply();
+                recreate();
+            }
+        });
+        final int tz = Ui.trybZegarka(this);
+        LinearLayout r4 = new LinearLayout(this);
+        dodaj(r4, "Watch Mode: " + (tz == 1 ? "ON" : tz == 2 ? "OFF" : "AUTO (" + (Ui.prawdziwyZegarek ? "watch" : "phone") + ")"), false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                // AUTO -> ON -> OFF -> AUTO; wszystkie ekrany przebuduja sie przy powrocie (Ui.wersja)
+                Gra.ustawieniaAplikacji(DebugActivity.this).edit().putInt("tryb_zegarka", (tz + 1) % 3).apply();
+                Ui.wersja++;
                 recreate();
             }
         });
@@ -155,6 +170,7 @@ public final class DebugActivity extends Baza {
         przyc.addView(r1);
         przyc.addView(r2);
         przyc.addView(r3);
+        przyc.addView(r4);
         l.addView(przyc);
 
         TextView t = Ui.tekst(this, info(), 11.5f, Ui.BIALY, false);
@@ -177,6 +193,13 @@ public final class DebugActivity extends Baza {
     }
 
     private void dodaj(LinearLayout r, String s, boolean akcent, View.OnClickListener k) {
+        if (Ui.zegarek) {     // zegarek: przyciski jeden pod drugim na cala szerokosc
+            r.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, Ui.dp(this, 3), 0, Ui.dp(this, 3));
+            r.addView(Ui.przycisk(this, s, akcent, k), lp);
+            return;
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp.setMargins(0, Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
         r.addView(Ui.przycisk(this, s, akcent, k), lp);
