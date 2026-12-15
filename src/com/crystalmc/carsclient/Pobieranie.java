@@ -477,6 +477,7 @@ final class Pobieranie {
                         koniec(true, null, false);
                     }
                 } catch (Throwable e) {
+                    android.util.Log.w("CarsClient", "pobieranie/instalacja", e);
                     koniec(false, e.getMessage() == null ? e.toString() : e.getMessage(), przerwij[0]);
                 }
             }
@@ -541,7 +542,11 @@ final class Pobieranie {
 
     /** Root / Shizuku: "pm install -r -S rozmiar" z plikiem na stdin. null = sukces, inaczej tekst bledu. */
     private static String instalujPm(File apk, Zadanie z) throws Exception {
-        String pol = "pm install -r" + (z.starsza ? " -d" : "") + (z.uprawnienia ? " -g" : "") + " -S " + apk.length();
+        // Android < 7: pm nie zna "-S" (instalacja ze strumienia) - "Unknown option", pm konczy, zapis -> EPIPE.
+        // Wtedy pm dostaje sciezke pliku (root i shell czytaja Android/data na pamieci zewnetrznej).
+        boolean strumien = Build.VERSION.SDK_INT >= 24;
+        String pol = "pm install -r" + (z.starsza ? " -d" : "") + (z.uprawnienia && Build.VERSION.SDK_INT >= 23 ? " -g" : "")
+                + (strumien ? " -S " + apk.length() : " '" + apk.getAbsolutePath() + "'");
         Process p;
         if (z.metoda == SHIZUKU) {
             Method m = Class.forName("rikka.shizuku.Shizuku").getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
@@ -556,13 +561,17 @@ final class Pobieranie {
         }
         try {
             OutputStream out = p.getOutputStream();
-            InputStream in = new FileInputStream(apk);
-            byte[] buf = new byte[65536];
-            int n;
-            try {
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            } finally {
-                in.close();
+            if (strumien) {
+                InputStream in = new FileInputStream(apk);
+                byte[] buf = new byte[65536];
+                int n;
+                try {
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } finally {
+                    in.close();
+                    out.close();
+                }
+            } else {
                 out.close();
             }
             String wyj = czytaj(p.getInputStream()) + czytaj(p.getErrorStream());
