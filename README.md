@@ -6,8 +6,9 @@
 
 **Launcher, updater and save manager for the fan-patched *Cars: Fast as Lightning* on modern Android**
 
-[![Version](https://img.shields.io/badge/version-1.0-E53935?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/version-1.1-E53935?style=for-the-badge)](../../releases)
 [![Android](https://img.shields.io/badge/Android-5.0%20–%2017-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
+[![Wear OS](https://img.shields.io/badge/Wear%20OS-supported-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#wear-os)
 [![Languages](https://img.shields.io/badge/languages-32-1E88E5?style=for-the-badge)](#features)
 [![YouTube](https://img.shields.io/badge/YouTube-YTCrystalMC-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q)
 
@@ -29,6 +30,7 @@ Made by **YTCrystalMC**
 | ⚙️ **Installation** | Default Android installer, **Root**, **Shizuku** or *Install with options* (allow downgrade, grant all permissions) |
 | 🖥️ **Display** | Classic 16:9 or full screen, experimental render resolution |
 | 💾 **Saves** | Backups (automatic and your own, in folders), backup before playing, ZIP export / import, move progress between game versions, copy the save from the original game (Root, Shizuku or a computer via ADB – no root needed) |
+| ⌚ **Wear OS** | Works on smartwatches too – detects the watch and switches to a compact, round-screen layout; Cars 1.3.4d runs on the watch (other versions are marked *“Doesn't work on watch”* for now) |
 | 🎨 **Look** | System / light / dark / OLED theme, accent colours, 32 languages |
 | 🐞 **Reports** | Bug and crash reports straight from the app |
 
@@ -43,6 +45,7 @@ After that the app updates itself – no need to come back here.
 ## Requirements
 
 - Android **5.0 or newer** (tested up to Android 16)
+- <a id="wear-os"></a>**Wear OS** watches are supported (tested on Galaxy Watch, Wear OS 5/6) – the watch layout turns on automatically
 - For Root / Shizuku installation: a rooted phone or a running [Shizuku](https://shizuku.rikka.app/)
 - Internet only for downloads and update checks – everything else works offline
 
