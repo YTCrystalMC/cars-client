@@ -83,5 +83,7 @@ Unofficial fan project. Not affiliated with, endorsed or sponsored by Gameloft o
 
 ## License
 
-Copyright © 2026 YTCrystalMC. All rights reserved.
-The source code is published for reference only; no permission is granted to copy, modify or redistribute it without the author's written consent.
+Copyright © 2026 YTCrystalMC.
+
+Cars Client is free software, licensed under the [GNU General Public License v3.0](LICENSE): you can use, study, change and share it, as long as your version stays open source under the same license and keeps the author notice.
+The license covers the code of Cars Client only – not the game, its files or the *Cars* name and artwork.
