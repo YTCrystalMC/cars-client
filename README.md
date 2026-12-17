@@ -14,7 +14,7 @@
 
 Made by **YTCrystalMC**
 
-[**Download**](../../releases/latest) · [SourceForge](https://sourceforge.net/projects/cars-client/) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
+[**Download**](../../releases/latest) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
 
 </div>
 
@@ -39,9 +39,7 @@ Made by **YTCrystalMC**
 Get the latest APK from **[Releases](../../releases/latest)** and install it.
 
 [![Download Cars Client](https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest)
-[![Download Cars Client from SourceForge](https://img.shields.io/badge/SourceForge-Download-FF6600?style=for-the-badge&logo=sourceforge&logoColor=white)](https://sourceforge.net/projects/cars-client/files/latest/download)
 
-The same APK is mirrored on **[SourceForge](https://sourceforge.net/projects/cars-client/)** – handy if GitHub is slow or blocked for you.
 After that the app updates itself – no need to come back here.
 
 > [!NOTE]
