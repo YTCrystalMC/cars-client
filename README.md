@@ -14,7 +14,7 @@
 
 Made by **YTCrystalMC**
 
-[**Download**](../../releases/latest) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
+[**Download**](../../releases/latest) · [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=cars-client) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
 
 </div>
 
@@ -39,6 +39,10 @@ Made by **YTCrystalMC**
 Get the latest APK from **[Releases](../../releases/latest)** and install it.
 
 [![Download Cars Client](https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest)
+
+<a href="https://rookieenough.github.io/Orion-Data/app/?id=cars-client"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60"></a>
+
+Cars Client is also available on **[Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=cars-client)** – it installs and updates the app for you.
 
 After that the app updates itself – no need to come back here.
 
