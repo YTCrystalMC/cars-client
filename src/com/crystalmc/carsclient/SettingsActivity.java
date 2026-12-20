@@ -48,6 +48,7 @@ public final class SettingsActivity extends Baza {
 
     private void zbuduj() {
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -316,7 +317,7 @@ public final class SettingsActivity extends Baza {
         kol.setPaddingRelative(Ui.dp(this, 14), 0, 0, 0);
         kol.addView(Ui.tekst(this, "Cars Client " + Aktualizacje.wersjaAplikacji(this), 17, Ui.BIALY, true));
         kol.addView(Ui.tekst(this, t("developer") + ": YTCrystalMC", 13.5f, Ui.SZARY, false));
-        kol.addView(Ui.tekst(this, "Cars: Fast as Lightning 1.3.4d, 1.1.0g", 12, Ui.CIEMNOSZARY, false));
+        kol.addView(Ui.tekst(this, "Cars: Fast as Lightning 1.3.4d, 1.3.0v, 1.1.0g", 12, Ui.CIEMNOSZARY, false));
         k.addView(kol);
         // menu debug: 20 stukniec w "YTCrystalMC"
         k.setOnClickListener(new View.OnClickListener() {

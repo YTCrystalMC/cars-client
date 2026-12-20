@@ -19,13 +19,14 @@ import android.widget.TextView;
  */
 public final class WersjeActivity extends Baza {
     /** Numer latki YTCrystalMC w wersjach do pobrania. */
-    static final int LATKA_DOSTEPNA = 12;
+    static final int LATKA_DOSTEPNA = 14;
 
     /** {ikona, nazwa wersji, bity (0 = wkrotce)} */
     private static final Object[][] LISTA = {
             {R.drawable.w134, "1.3.4d", 64},
             {R.drawable.w134, "1.3.4d", 32},
-            {R.drawable.w130, "1.3.0v", 0},
+            {R.drawable.w130, "1.3.0v", 64},
+            {R.drawable.w130, "1.3.0v", 32},
             {R.drawable.w121, "1.2.1b", 0},
             {R.drawable.w110, "1.1.0g", 64},
             {R.drawable.w110, "1.1.0g", 32},
@@ -49,7 +50,7 @@ public final class WersjeActivity extends Baza {
         @Override
         public void onReceive(android.content.Context c, Intent i) {
             String p = i.getData() != null ? i.getData().getSchemeSpecificPart() : null;
-            if (p == null || !(Gra.P134.equals(p) || Gra.P110.equals(p))) return;
+            if (p == null || !(Gra.P134.equals(p) || Gra.wersjaOsobna(p) != null)) return;
             poOdinstalowaniu(Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction()) && !i.getBooleanExtra(Intent.EXTRA_REPLACING, false));
             zbuduj();
         }
@@ -94,12 +95,14 @@ public final class WersjeActivity extends Baza {
         }
         poOdinstalowaniu(false);
         zbuduj();
-        Statystyki.odswiez(this, new Runnable() {   // odswieza tez numer latki zainstalowanej gry
+        Runnable odNowa = new Runnable() {
             @Override
             public void run() {
                 zbuduj();
             }
-        });
+        };
+        Statystyki.odswiez(this, odNowa);   // odswieza tez numer latki zainstalowanej gry
+        Statystyki.odswiezNumery(this, odNowa);
     }
 
     @Override
@@ -109,6 +112,7 @@ public final class WersjeActivity extends Baza {
 
     private void zbuduj() {
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -142,7 +146,16 @@ public final class WersjeActivity extends Baza {
         }
         kor.addView(siatka);
         setContentView(sv);
+        siatkaKart = siatka;
         wyrownaj(siatka);
+    }
+
+    private LinearLayout siatkaKart;
+
+    /** Podglad robiony w tle: post() tam nie dziala, wiec karty wyrownujemy od razu po ulozeniu. */
+    @Override
+    protected void poUlozeniu() {
+        if (siatkaKart != null) wyrownajTeraz(siatkaKart);
     }
 
     /** Karty w rzedzie rowne najwyzszej (MATCH_PARENT w rzedzie WRAP_CONTENT zapadal drugi rzad do zera). */
@@ -150,17 +163,21 @@ public final class WersjeActivity extends Baza {
         siatka.post(new Runnable() {
             @Override
             public void run() {
-                for (int r = 0; r < siatka.getChildCount(); r++) {
-                    LinearLayout rzad = (LinearLayout) siatka.getChildAt(r);
-                    int max = 0;
-                    for (int i = 0; i < rzad.getChildCount(); i++) max = Math.max(max, rzad.getChildAt(i).getHeight());
-                    for (int i = 0; i < rzad.getChildCount(); i++) {
-                        View k = rzad.getChildAt(i);
-                        if (k instanceof LinearLayout && k.getHeight() < max) k.setMinimumHeight(max);
-                    }
-                }
+                wyrownajTeraz(siatka);
             }
         });
+    }
+
+    private static void wyrownajTeraz(LinearLayout siatka) {
+        for (int r = 0; r < siatka.getChildCount(); r++) {
+            LinearLayout rzad = (LinearLayout) siatka.getChildAt(r);
+            int max = 0;
+            for (int i = 0; i < rzad.getChildCount(); i++) max = Math.max(max, rzad.getChildAt(i).getHeight());
+            for (int i = 0; i < rzad.getChildCount(); i++) {
+                View k = rzad.getChildAt(i);
+                if (k instanceof LinearLayout && k.getHeight() < max) k.setMinimumHeight(max);
+            }
+        }
     }
 
     /**
@@ -174,6 +191,10 @@ public final class WersjeActivity extends Baza {
             int bity = (Integer) e[2];
             if (bity == 0 || wszystkie) {
                 w.add(e);
+                // jeszcze niewydana, ale juz wgrana (np. 1.3.0v 64-bit): druga karta "32-bit, Wkrotce" (ujemne bity = wkrotce)
+                String os = bity == 0 && wszystkie ? Gra.pakietOsobny((String) e[1]) : null;
+                int mam = os != null && Gra.jest(this, os) ? Gra.bity(this, os) : 0;
+                if (mam > 0) w.add(new Object[]{e[0], e[1], mam == 64 ? -32 : -64});
                 continue;
             }
             String nazwa = (String) e[1];
@@ -186,8 +207,10 @@ public final class WersjeActivity extends Baza {
     }
 
     private View karta(int ikona, final String nazwa, int bity) {
-        boolean dostepna = bity > 0;
         final String pakiet = Gra.pakietWersji(this, nazwa);
+        // wersja testowa (jeszcze nie do pobrania), ale zainstalowana - pokaz jak zainstalowana
+        if (bity == 0 && pakiet != null && Gra.wersjaOsobna(pakiet) != null) bity = Gra.bity(this, pakiet);
+        boolean dostepna = bity > 0;
         boolean zainst = dostepna && pakiet != null && Gra.bity(this, pakiet) == bity;
         boolean oficjalna = zainst && getPackageManager().checkSignatures(getPackageName(), pakiet) != android.content.pm.PackageManager.SIGNATURE_MATCH;
 
@@ -198,7 +221,7 @@ public final class WersjeActivity extends Baza {
         k.setBackground(Ui.ksztalt(this, zainst ? Ui.KARTA_WYB : Ui.KARTA, 14, zainst ? Ui.AKCENT : Ui.OBRYS, zainst ? 2f : 1));
         if (!dostepna) k.setAlpha(0.55f);
 
-        ImageView ik = new ImageView(this);
+        ImageView ik = new Ui.Obraz(this, 12);
         ik.setImageResource(ikona);
         ik.setBackground(Ui.ksztalt(this, 0x00000000, 12, 0, 0));
         ik.setClipToOutline(true);
@@ -219,9 +242,13 @@ public final class WersjeActivity extends Baza {
             chipy.addView(Ui.chip(this, bity + "-bit", bity == Gra.bityZalecane()));
             View o = new View(this);
             chipy.addView(o, new LinearLayout.LayoutParams(Ui.dp(this, 5), 1));
-            int latka = zainst && !oficjalna ? Gra.ustawieniaAplikacji(this).getInt(Gra.P110.equals(pakiet) ? "latka_110" : "latka", 0) : LATKA_DOSTEPNA;
+            int latka = zainst && !oficjalna ? Gra.ustawieniaAplikacji(this).getInt(Gra.klucz("latka", pakiet), 0) : LATKA_DOSTEPNA;
             if (!oficjalna) chipy.addView(Ui.chip(this, latka > 0 ? "Ver. " + latka : "YTCrystalMC", false));
         } else {
+            if (bity < 0) {
+                chipy.addView(Ui.chip(this, -bity + "-bit", false));
+                chipy.addView(new View(this), new LinearLayout.LayoutParams(Ui.dp(this, 5), 1));
+            }
             chipy.addView(Ui.chip(this, t("soon"), false));
         }
         k.addView(chipy);

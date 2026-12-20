@@ -52,6 +52,7 @@ public final class AdvancedActivity extends Baza {
 
     private void zbuduj() {
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

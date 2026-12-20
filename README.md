@@ -6,7 +6,7 @@
 
 **Launcher, updater and save manager for the fan-patched *Cars: Fast as Lightning* on modern Android**
 
-[![Version](https://img.shields.io/badge/version-1.1-E53935?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/version-1.2-E53935?style=for-the-badge)](../../releases)
 [![Android](https://img.shields.io/badge/Android-5.0%20–%2017-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-supported-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#wear-os)
 [![Languages](https://img.shields.io/badge/languages-32-1E88E5?style=for-the-badge)](#features)
@@ -28,8 +28,8 @@ Made by **YTCrystalMC**
 | 📦 **Versions** | Install and update game versions, 32-bit and 64-bit, with a progress bar right in the window |
 | 🔄 **Updates** | The app checks for a new version on start; installed games show an **UPDATE** button with the list of changes – install it or skip that version |
 | ⚙️ **Installation** | Default Android installer, **Root**, **Shizuku** or *Install with options* (allow downgrade, grant all permissions) |
-| 🖥️ **Display** | Classic 16:9 or full screen, experimental render resolution |
-| 💾 **Saves** | Backups (automatic and your own, in folders), backup before playing, ZIP export / import, move progress between game versions, copy the save from the original game (Root, Shizuku or a computer via ADB – no root needed) |
+| 🖥️ **Display** | Classic 16:9 or full screen, **town themes** (Christmas, Chinese New Year, snow, night, or *Automatic* by date and time), *Performance* graphics mode, experimental render resolution |
+| 💾 **Saves** | Backups (automatic and your own, in folders), backup before playing, ZIP export / import, move progress between game versions, copy the save from the original game (Root, Shizuku or a computer via ADB – no root needed), remove leftovers of the original game that block installing |
 | ⌚ **Wear OS** | Works on smartwatches too – detects the watch and switches to a compact, round-screen layout; Cars 1.3.4d runs on the watch (other versions are marked *“Doesn't work on watch”* for now) |
 | 🎨 **Look** | System / light / dark / OLED theme, accent colours, 32 languages |
 | 🐞 **Reports** | Bug and crash reports straight from the app |

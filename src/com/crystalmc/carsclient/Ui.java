@@ -55,7 +55,7 @@ final class Ui {
         int motyw = p.getInt("motyw", MOTYW_DOMYSLNY);   // 0 systemowy, 1 jasny, 2 ciemny, 3 OLED (czysta czern)
         int akcent = p.getInt("akcent", AKCENT_DOMYSLNY);        // indeks w AKCENTY
         napisy = p.getBoolean("napisy", true);
-        obrot = p.getBoolean("obrot", false);
+        obrot = p.getBoolean("obrot", true);    // 19.12: obracanie domyslnie wlaczone
         boolean noc = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         oled = motyw == 3;
         boolean ciem = motyw >= 2 || (motyw == 0 && noc);
@@ -142,6 +142,83 @@ final class Ui {
         n.screenHeightDp = Math.round(k.screenHeightDp / SKALA_ZEGARKA);
         n.smallestScreenWidthDp = Math.round(k.smallestScreenWidthDp / SKALA_ZEGARKA);
         return n;
+    }
+
+    /**
+     * Duzy tablet (krotszy bok > 640 dp, np. Tab S8 Ultra 1480x924 dp): caly Client powiekszony, max 1,5x - inaczej wszystko jak na telefonie,
+     * malutkie. Tylko gestosc: wymiary i orientacja zostaja z systemu, wiec obrot dziala (activity nie jest tworzone od nowa).
+     */
+    static android.content.res.Configuration konfigTabletu(Context base) {
+        android.content.res.Configuration k = base.getResources().getConfiguration();
+        float f = Math.min(1.5f, k.smallestScreenWidthDp / 640f);
+        if (zegarek || prawdziwyZegarek || f < 1.05f || k.densityDpi <= 0) return null;
+        android.content.res.Configuration n = new android.content.res.Configuration();
+        n.fontScale = 0;                                    // 0 = nie zmieniaj wielkosci czcionki uzytkownika
+        n.densityDpi = Math.round(k.densityDpi * f);
+        return n;
+    }
+
+    /** Szerokosc okna w dp po przeskalowaniu (Configuration.screenWidthDp nie wie o konfigTabletu). */
+    static int szerDp(Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return Math.min(c.getResources().getConfiguration().screenWidthDp, Math.round(m.widthPixels / m.density));
+    }
+
+    /**
+     * Zaokraglone rogi takze na zrzucie zakladki (podglad przy przesuwaniu): setClipToOutline nie dziala na zwyklym Canvas,
+     * wiec ikony na chwile robily sie kwadratowe. Wywolac po narysowaniu widoku na warstwie (saveLayer).
+     */
+    private static void zetnijRogi(android.graphics.Canvas c, int w, int h, float r) {
+        android.graphics.Path p = new android.graphics.Path();
+        p.addRoundRect(new android.graphics.RectF(0, 0, w, h), r, r, android.graphics.Path.Direction.CW);
+        p.setFillType(android.graphics.Path.FillType.INVERSE_WINDING);
+        android.graphics.Paint m = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        m.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+        c.drawPath(p, m);
+    }
+
+    /** Obrazek z zaokraglonymi rogami (r w dp). */
+    static final class Obraz extends android.widget.ImageView {
+        private final float r;
+
+        Obraz(Context c, float r) {
+            super(c);
+            this.r = dp(c, r);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas c) {
+            if (c.isHardwareAccelerated()) {
+                super.draw(c);
+                return;
+            }
+            int s = c.saveLayer(0, 0, getWidth(), getHeight(), null);
+            super.draw(c);
+            zetnijRogi(c, getWidth(), getHeight(), r);
+            c.restoreToCount(s);
+        }
+    }
+
+    /** Ramka z zaokraglonymi rogami (r w dp). */
+    static final class Ramka extends android.widget.FrameLayout {
+        private final float r;
+
+        Ramka(Context c, float r) {
+            super(c);
+            this.r = dp(c, r);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas c) {
+            if (c.isHardwareAccelerated()) {
+                super.draw(c);
+                return;
+            }
+            int s = c.saveLayer(0, 0, getWidth(), getHeight(), null);
+            super.draw(c);
+            zetnijRogi(c, getWidth(), getHeight(), r);
+            c.restoreToCount(s);
+        }
     }
 
     static int dp(Context c, float v) {
@@ -447,7 +524,7 @@ final class Ui {
 
     /** Karta opcji z przyciskami segmentowymi; gdy ekran waski (pionowo) - przyciski pod opisem, na cala szerokosc. */
     static LinearLayout opcjaSegmenty(Context c, String tytul, String opis, LinearLayout seg) {
-        if (c.getResources().getConfiguration().screenWidthDp >= 640) return opcja(c, tytul, opis, seg);
+        if (szerDp(c) >= 640) return opcja(c, tytul, opis, seg);
         if (!zegarek) for (int i = 0; i < seg.getChildCount(); i++) {     // zegarek: segmenty juz w rzedach po 2
             View s = seg.getChildAt(i);
             s.setPadding(dp(c, 4), dp(c, 7), dp(c, 4), dp(c, 7));

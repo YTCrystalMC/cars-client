@@ -59,6 +59,7 @@ public final class ZapisyActivity extends Baza {
 
     private void zbuduj() {
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -116,7 +117,9 @@ public final class ZapisyActivity extends Baza {
                 startActivity(new Intent(ZapisyActivity.this, KopieActivity.class));
             }
         }));
-        if (Gra.stan(this, Gra.P134) == Gra.OK && Gra.stan(this, Gra.P110) == Gra.OK) {
+        int naszych = 0;
+        for (String p : Gra.naszePakiety()) if (Gra.stan(this, p) == Gra.OK) naszych++;
+        if (naszych >= 2) {
             l.addView(Ui.wiersz(this, "⏩", t("save_move"), t("save_move_desc"), new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -128,6 +131,12 @@ public final class ZapisyActivity extends Baza {
             @Override
             public void onClick(View v) {
                 oficjalna();
+            }
+        }));
+        l.addView(Ui.wiersz(this, Ui.emoji("🧹", "🗑"), t("left_title"), t("left_desc"), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Pozostalosci.start(ZapisyActivity.this, Pozostalosci.PYTAJ);
             }
         }));
         l.addView(Ui.wiersz(this, "🐞", t("report"), t("report_desc"), new View.OnClickListener() {
@@ -393,6 +402,7 @@ public final class ZapisyActivity extends Baza {
         stan.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
         l.addView(stan);
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         sv.addView(l);
 
         final AlertDialog d = new AlertDialog.Builder(this, Ui.dialog())
@@ -431,7 +441,7 @@ public final class ZapisyActivity extends Baza {
                     try {
                         int n = Oficjalna.zAdb(getApplicationContext());
                         Ui.zamknijOkno(d);
-                        skopiowano(n);
+                        skopiowano(n, Pozostalosci.KOMPUTER);
                     } catch (Throwable e) {
                         Ui.zamknijOkno(d);
                         Ui.bladZRaportem(ZapisyActivity.this, String.valueOf(e.getMessage()), "official save via ADB: " + e);
@@ -469,7 +479,7 @@ public final class ZapisyActivity extends Baza {
                     @Override
                     public void run() {
                         Ui.zamknijOkno(czekaj);
-                        if (b == null) skopiowano(pliki);
+                        if (b == null) skopiowano(pliki, Pozostalosci.ROOT);
                         else if (b.equals("root")) Ui.info(ZapisyActivity.this, t("root_denied"));
                         else Ui.bladZRaportem(ZapisyActivity.this, b, "official save via root: " + b);
                     }
@@ -539,7 +549,7 @@ public final class ZapisyActivity extends Baza {
                     @Override
                     public void run() {
                         Ui.zamknijOkno(czekaj);
-                        if (b == null) skopiowano(pliki);
+                        if (b == null) skopiowano(pliki, Pozostalosci.SHIZUKU);
                         else bladKopii(b, b, "Shizuku");
                     }
                 });
@@ -563,12 +573,19 @@ public final class ZapisyActivity extends Baza {
         else Ui.bladZRaportem(this, komunikat, "official save via " + metoda + ": " + kod);
     }
 
-    private void skopiowano(final int pliki) {
+    /** metoda: ta, na ktora uzytkownik wlasnie sie zgodzil przy kopii - uzyje jej usuwanie oryginalnej gry. */
+    private void skopiowano(final int pliki, final int metoda) {
         zbuduj();
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(t("official"))
                 .setMessage(String.format(t("official_done"), pliki))
-                .setPositiveButton("OK", null)
+                .setPositiveButton(t("uninstall"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        Pozostalosci.start(ZapisyActivity.this, metoda);
+                    }
+                })
+                .setNegativeButton(t("close"), null)
                 .setNeutralButton(t("save_zip"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int i) {

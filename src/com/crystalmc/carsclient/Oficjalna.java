@@ -92,7 +92,7 @@ final class Oficjalna {
         }
     }
 
-    private static final String[] PRZEDROSTKI = {"", "ANMP.GloftCAHM", "ANMP.GloftC110"};
+    private static final String[] PRZEDROSTKI = {"", "ANMP.GloftCAHM", "ANMP.GloftC110", "ANMP.GloftC130"};
 
     /** gameloft_sharing.json: klucze *_GAIA_* we wszystkich formach; null = bez zmian. */
     private static byte[] kluczeWszystkie(byte[] json) {

@@ -94,6 +94,36 @@ final class Statystyki {
         }, "cfal-statystyki").start();
     }
 
+    /** Numery latek pozostalych zainstalowanych gier (wgrane z pliku pokazywaly stary "Ver."). Pyta tylko po zmianie gry. */
+    static void odswiezNumery(final Activity a, final Runnable potem) {
+        final Context c = a.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean zmiana = false;
+                for (String p : new String[]{Gra.P134, Gra.P110, Gra.P130}) {
+                    try {
+                        long czas = c.getPackageManager().getPackageInfo(p, 0).lastUpdateTime;
+                        if (czas == prefs(c).getLong(Gra.klucz("latka_czas", p), 0)) continue;
+                        Bundle b = Gra.zapytaj(c, p, "info", null);
+                        if (b == null || !b.getBoolean("ok")) continue;
+                        int latka = b.getInt("latka", 0);
+                        zmiana |= latka != prefs(c).getInt(Gra.klucz("latka", p), 0);
+                        prefs(c).edit().putInt(Gra.klucz("latka", p), latka).putLong(Gra.klucz("latka_czas", p), czas).apply();
+                    } catch (Throwable ignored) {      // nie ma tej gry albo oficjalna
+                    }
+                }
+                if (!zmiana) return;
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!a.isFinishing()) potem.run();
+                    }
+                });
+            }
+        }, "cfal-numery").start();
+    }
+
     /** {poziom, monety, diamenty} albo null. */
     static int[] odczytaj(byte[] plik, String kluczJson) throws Exception {
         return liczby(odszyfruj(plik, klucz(kluczJson)));
@@ -166,5 +196,29 @@ final class Statystyki {
             }
             suma -= delta;
         }
+    }
+
+    /** Odwrotnosc odszyfruj(): naglowek 3 x u32 (dane, zlib z CRC32, dopelnione do 4) + XXTEA + koncowka pliku. */
+    static byte[] zaszyfruj(byte[] dane, byte[] kb, byte[] koniec) {
+        byte[] c = ZapisDla130.spakuj(dane);
+        int w = (c.length + 3) / 4;
+        int[] k = new int[4], v = new int[w];
+        for (int i = 0; i < 4; i++) k[i] = le(kb, i * 4);
+        byte[] d = java.util.Arrays.copyOf(c, w * 4);
+        for (int i = 0; i < w; i++) v[i] = le(d, i * 4);
+        int suma = 0, z = v[w - 1];
+        for (int r = 6 + 52 / w; r > 0; r--) {
+            suma += 0x9e3779b9;
+            int e = (suma >>> 2) & 3;
+            for (int p = 0; p < w; p++) {
+                int y = v[p + 1 < w ? p + 1 : 0];
+                v[p] += (((z >>> 5) ^ (y << 2)) + ((y >>> 3) ^ (z << 4))) ^ ((suma ^ y) + (k[(p & 3) ^ e] ^ z));
+                z = v[p];
+            }
+        }
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(12 + w * 4 + koniec.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putInt(dane.length).putInt(c.length).putInt(w * 4);
+        for (int x : v) b.putInt(x);
+        return b.put(koniec).array();
     }
 }

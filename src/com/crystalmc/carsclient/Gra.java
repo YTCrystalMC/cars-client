@@ -20,6 +20,26 @@ final class Gra {
     /** Gra 1.3.4d i oficjalne wersje (wspolny pakiet) oraz 1.1.0g YTCrystalMC (osobny pakiet - mozna miec obie naraz). */
     static final String P134 = "com.gameloft.android.ANMP.GloftCAHM", P110 = "com.gameloft.android.ANMP.GloftC110";
     static final String W110 = "1.1.0g";
+    static final String P130 = "com.gameloft.android.ANMP.GloftC130", W130 = "1.3.0v";
+    /** Wersje YTCrystalMC z wlasnym pakietem (mozna je miec obok 1.3.4d). */
+    static final String[] OSOBNE_W = {W110, W130}, OSOBNE_P = {P110, P130};
+
+    /** Pakiet osobnej wersji (1.1.0g, 1.3.0v) albo null. */
+    static String pakietOsobny(String wersja) {
+        for (int i = 0; i < OSOBNE_W.length; i++) if (OSOBNE_W[i].equals(wersja)) return OSOBNE_P[i];
+        return null;
+    }
+
+    /** Wersja dla osobnego pakietu albo null (1.3.4d / oficjalne). */
+    static String wersjaOsobna(String pakiet) {
+        for (int i = 0; i < OSOBNE_P.length; i++) if (OSOBNE_P[i].equals(pakiet)) return OSOBNE_W[i];
+        return null;
+    }
+
+    /** Pakiety naszych gier (z dostawca), od najnowszej. */
+    static String[] naszePakiety() {
+        return new String[]{P134, P130, P110};
+    }
     /** Pakiet, na ktorym teraz pracuje aplikacja (zalezy od wersji wybranej na karcie Start) - ustawia go ustawPakiet(). */
     static volatile String PAKIET = P134;
     static volatile String AUTORYTET = P134 + ".cfal";
@@ -30,6 +50,14 @@ final class Gra {
 
     static int tryb = 0;       // 0 = Classic 16:9, 1 = Full screen
     static int wysokosc = 0;   // 0 = natywna
+    static int motyw = 0;      // motyw miasta: 0 zwykly, 1 swieta, 2 chinski, 3 mieszany, 4 snieg, 5 noc
+    static final int MOTYW_AUTO = 9;
+    static int motywAuto = -1;       // motyw, ktory automat wybralby teraz; -1 = gra nie ma automatu
+    static boolean motywAutoNoc = false;
+    static boolean motywy = false;   // gra ma w sobie motywy (mowi dostawca)
+    static int grafika = 0;          // 19.12: 0 normalna, 1 wydajnosc (GameOptions.json gry)
+    static boolean grafikaJest = false;  // gra obsluguje tryb grafiki (mowi dostawca)
+    static boolean ekranZegarka = true;  // gra zna tryb obrazu na zegarku (mowi dostawca); do odpowiedzi gry - tak
     static String jezyk = null;
     /** Wybor uzytkownika: "auto" = jezyk systemu (domyslnie) albo kod jezyka. */
     static String wyborJezyka = "auto";
@@ -55,16 +83,22 @@ final class Gra {
     /** Wybiera pakiet gry: wersja z listy na Starcie, a bez wyboru - zainstalowana gra (gdy sa obie: 1.3.4d). */
     static void ustawPakiet(Context c) {
         String p = P134;
-        if (W110.equals(wybrana)) {
-            // oficjalna 1.1.0g (pakiet 1.3.4d) tez sie liczy, jesli nie ma naszej
-            if (jest(c, P110) || !W110.equals(wersja(c, P134))) p = P110;
-        } else if (nrWersji(wybrana) < 0 && !jest(c, P134) && jest(c, P110)) {
-            p = P110;
+        String os = pakietOsobny(wybrana);
+        if (os != null) {
+            // oficjalna wersja w pakiecie 1.3.4d tez sie liczy, jesli nie ma naszej
+            if (jest(c, os) || !wybrana.equals(wersja(c, P134))) p = os;
+        } else if (nrWersji(wybrana) < 0 && !jest(c, P134)) {
+            for (String q : OSOBNE_P) if (jest(c, q)) { p = q; break; }
         }
         if (p.equals(PAKIET)) return;
         PAKIET = p;
         AUTORYTET = p + ".cfal";
         URI = Uri.parse("content://" + AUTORYTET);
+        motywy = false;
+        motywAuto = -1;
+        motyw = 0;
+        grafikaJest = false;
+        grafika = 0;
         dziala = false;
         wersjaDostawcy = 0;
         ostatnieBudzenie = 0;
@@ -77,7 +111,7 @@ final class Gra {
     }
 
     static String klucz(String nazwa, String pakiet) {
-        return P110.equals(pakiet) ? nazwa + "_110" : nazwa;
+        return P110.equals(pakiet) ? nazwa + "_110" : P130.equals(pakiet) ? nazwa + "_130" : nazwa;
     }
 
     static boolean jest(Context c, String pakiet) {
@@ -94,7 +128,8 @@ final class Gra {
 
     /** Pakiet, w ktorym jest zainstalowana ta wersja z listy, albo null. */
     static String pakietWersji(Context c, String nazwa) {
-        if (W110.equals(nazwa) && jest(c, P110)) return P110;
+        String os = pakietOsobny(nazwa);
+        if (os != null && jest(c, os)) return os;
         return nazwa.equals(wersja(c, P134)) ? P134 : null;
     }
 
@@ -108,7 +143,7 @@ final class Gra {
     }
 
     static boolean wydana(int nr) {
-        return nr == 0 || W110.equals(WERSJE[nr]);
+        return nr == 0 || W110.equals(WERSJE[nr]) || W130.equals(WERSJE[nr]);
     }
 
     static void wczytaj(Context c) {
@@ -253,7 +288,7 @@ final class Gra {
      * Polaczenie "niestabilne": gdy proces dostawcy w grze padnie, dostajemy wyjatek
      * (przy zwyklym ContentResolver.call system potrafi zamknac takze Cars Client).
      */
-    private static Bundle zapytaj(Context c, String pakiet, String metoda, Bundle dane) throws Exception {
+    static Bundle zapytaj(Context c, String pakiet, String metoda, Bundle dane) throws Exception {
         Uri u = pakiet.equals(PAKIET) ? URI : Uri.parse("content://" + pakiet + ".cfal");
         for (int proba = 0; ; proba++) {
             android.content.ContentProviderClient k = c.getContentResolver().acquireUnstableContentProviderClient(u);
@@ -275,8 +310,11 @@ final class Gra {
 
     /** Wywolanie dostawcy w podanej grze; stan "biezacej" gry (wersja dostawcy, czy dziala) tylko dla PAKIET. */
     static Bundle wywolaj(Context c, String pakiet, String metoda, Bundle dane) {
-        if ("import".equals(metoda) && dane != null && dane.getByteArray("zip") != null)   // kopia z innej wersji gry
+        if ("import".equals(metoda) && dane != null && dane.getByteArray("zip") != null) {   // kopia z innej wersji gry
             dane.putByteArray("zip", Oficjalna.kluczDla(dane.getByteArray("zip"), pakiet));
+            if ("1.3.0v".equals(wersjaOsobna(pakiet)))   // zapis z 1.3.4d -> format 1.3.0
+                dane.putByteArray("zip", ZapisDla130.popraw(dane.getByteArray("zip")));
+        }
         try {
             Bundle b = zapytaj(c, pakiet, metoda, dane);
             if (b == null) {
@@ -363,6 +401,13 @@ final class Gra {
                 if (b != null && b.getBoolean("ok")) {
                     tryb = b.getInt("tryb", tryb);
                     wysokosc = b.getInt("wysokosc", wysokosc);
+                    motywy = b.getBoolean("motywy", false);
+                    motyw = b.getInt("motyw", 0);
+                    motywAuto = b.getInt("motyw_auto", -1);
+                    motywAutoNoc = b.getBoolean("motyw_auto_noc", false);
+                    grafikaJest = b.containsKey("grafika");
+                    grafika = b.getInt("grafika", 0);
+                    ekranZegarka = b.getBoolean("ekran_zegarka", false);
                     zapiszLokalnie(a);
                 }
                 if (potem != null) potem.run();
@@ -384,6 +429,8 @@ final class Gra {
         Bundle d = new Bundle();
         d.putInt("tryb", tryb);
         d.putInt("wysokosc", wysokosc);
+        if (motywy) d.putInt("motyw", motyw);
+        if (grafikaJest) d.putInt("grafika", grafika);
         wywolajAsync(a, "zapisz", d, new Wynik() {
             @Override
             public void gotowe(Bundle b) {
@@ -422,6 +469,8 @@ final class Gra {
         Bundle d = new Bundle();
         d.putInt("tryb", tryb);
         d.putInt("wysokosc", wysokosc);
+        if (motywy) d.putInt("motyw", motyw);
+        if (grafikaJest) d.putInt("grafika", grafika);
         final Runnable start = new Runnable() {
             @Override
             public void run() {
@@ -430,6 +479,8 @@ final class Gra {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 i.putExtra("cfal_tryb", tryb);
                 i.putExtra("cfal_wysokosc", wysokosc);
+                if (motywy) i.putExtra("cfal_motyw", motyw);
+                if (grafikaJest) i.putExtra("cfal_grafika", grafika);
                 try {
                     a.startActivity(i);
                 } catch (Throwable ignored) {

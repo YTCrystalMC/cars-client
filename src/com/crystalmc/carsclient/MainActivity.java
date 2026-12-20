@@ -61,7 +61,8 @@ public final class MainActivity extends Baza {
             p = i.getStringExtra("cfal_gra");
         } catch (Throwable ignored) {
         }
-        if (Gra.P110.equals(p)) Gra.wybrana = Gra.W110;
+        String os = Gra.wersjaOsobna(p);
+        if (os != null) Gra.wybrana = os;
     }
 
     @Override
@@ -72,6 +73,7 @@ public final class MainActivity extends Baza {
     }
 
     private void odswiez() {
+        poSynchronizacji = false;
         Gra.wczytaj(this);
         zbuduj();
         final int t0 = Gra.tryb, w0 = Gra.wysokosc;
@@ -80,6 +82,8 @@ public final class MainActivity extends Baza {
             public void run() {
                 if (Gra.tryb != t0 || Gra.wysokosc != w0) wypelnijZapis();
                 Awaria.sprawdz(MainActivity.this);
+                poSynchronizacji = true;
+                pytanieMotyw();
             }
         });
         Statystyki.odswiez(this, new Runnable() {
@@ -105,6 +109,7 @@ public final class MainActivity extends Baza {
     private void zbuduj() {
         boolean poz = poziomo();
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         sv.setFillViewport(true);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(poz ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -202,7 +207,7 @@ public final class MainActivity extends Baza {
     // ---------- duza karta z przyciskiem Start ----------
 
     private View hero(boolean poz) {
-        FrameLayout h = new FrameLayout(this);
+        FrameLayout h = new Ui.Ramka(this, 16);
         GradientDrawable tlo = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1C2733, 0xFF2A1717});
         tlo.setCornerRadius(Ui.dp(this, 16));
         h.setBackground(tlo);
@@ -258,7 +263,7 @@ public final class MainActivity extends Baza {
         glowny.setGravity(Gravity.CENTER_VERTICAL);
         glowny.setPaddingRelative(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
         glowny.setBackground(Ui.klikalny(this, Ui.ksztalt(this, 0x00000000, 14, 0, 0), 14));
-        ImageView ik = new ImageView(this);
+        ImageView ik = new Ui.Obraz(this, 10);
         if (wkrotce) ik.setImageResource(Gra.IKONY_WERSJI[Gra.wybranaWersja(this)]);
         else ik.setImageDrawable(ikonaGry());
         ik.setBackground(Ui.ksztalt(this, 0x33000000, 10, 0, 0));
@@ -390,6 +395,7 @@ public final class MainActivity extends Baza {
         l.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         l.setBackground(Ui.ksztalt(this, Ui.KARTA, 12, Ui.OBRYS, 1));
         ScrollView przewijanie = new ScrollView(this);
+        przewijanie.setVerticalScrollBarEnabled(false);
         LinearLayout wersje = new LinearLayout(this);
         wersje.setOrientation(LinearLayout.VERTICAL);
         przewijanie.addView(wersje);
@@ -493,7 +499,7 @@ public final class MainActivity extends Baza {
         if (st == Gra.OK) {
             LinearLayout chipy = new LinearLayout(this);
             chipy.setPadding(0, Ui.dp(this, 8), 0, 0);
-            String tryb = Gra.wysokosc > 0 ? Gra.wysokosc + "p" : t(Gra.tryb == 0 ? "classic" : "full");
+            String tryb = Gra.wysokosc > 0 ? Gra.wysokosc + "p" : TekstyObraz.nazwa(Gra.tryb);
             chipy.addView(Ui.chip(this, tryb, true));
             chipy.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -647,5 +653,89 @@ public final class MainActivity extends Baza {
                 .setMessage(t("welcome"))
                 .setPositiveButton("OK", null)
                 .show();
+    }
+
+    // ---------- pytanie o motyw miasta (raz dla kazdej gry) ----------
+
+    private boolean poSynchronizacji;      // ustawienia sa juz z gry, a nie z pamieci
+    private AlertDialog oknoMotyw;
+
+    /** Inne okno (powitanie, aktualizacja, awaria) wlasnie zniknelo - teraz kolej na pytanie. */
+    @Override
+    public void onWindowFocusChanged(boolean jest) {
+        super.onWindowFocusChanged(jest);
+        if (jest) pytanieMotyw();
+    }
+
+    /** Tylko gra z "Automatycznym", w ktorej gracz nie wybral jeszcze motywu. 1.1.0g pomijamy (ma wlasny: snieg + swieta). */
+    private void pytanieMotyw() {
+        if (!poSynchronizacji || isFinishing() || !hasWindowFocus() || oknoMotyw != null && oknoMotyw.isShowing()) return;
+        if (Gra.stan(this) != Gra.OK || !Gra.motywy || Gra.motywAuto < 0 || Gra.motyw != 0 || Gra.P110.equals(Gra.PAKIET)) return;
+        final String pakiet = Gra.PAKIET, klucz = "motyw_pytanie_" + pakiet;
+        if (Gra.ustawieniaAplikacji(this).getBoolean(klucz, false)) return;
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 16));
+        l.addView(Ui.tekst(this, TekstyPytanie.t(0), 20, Ui.BIALY, true));
+        String os = Gra.wersjaOsobna(pakiet);
+        l.addView(Ui.tekst(this, "Cars " + (os != null ? os : Gra.WERSJE[0]), 12.5f, Ui.SZARY, false));
+        TextView w = Ui.tekst(this, TekstyPytanie.t(1), 14, Ui.BIALY, false);
+        w.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
+        l.addView(w);
+        l.addView(kartaMotywu(TekstyPytanie.t(2), TekstyPytanie.t(3), false, new Runnable() {
+            @Override
+            public void run() {
+                wybranyMotyw(pakiet, klucz, 0);
+            }
+        }));
+        l.addView(kartaMotywu(TekstyMotyw.nazwa(Gra.MOTYW_AUTO), TekstyPytanie.t(5), true, new Runnable() {
+            @Override
+            public void run() {
+                wybranyMotyw(pakiet, klucz, Gra.MOTYW_AUTO);
+            }
+        }));
+        TextView p = Ui.tekst(this, TekstyPytanie.t(6) + " " + t("nav_display") + " → " + TekstyMotyw.t(0), 12, Ui.SZARY, false);
+        p.setPadding(0, Ui.dp(this, 12), 0, 0);
+        l.addView(p);
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(l);
+        oknoMotyw = new AlertDialog.Builder(this, Ui.dialog()).setView(sv).setCancelable(false).create();
+        oknoMotyw.show();
+        android.view.Window okno = oknoMotyw.getWindow();
+        if (okno != null) okno.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels * 9 / 10, Ui.dp(this, 480)),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private View kartaMotywu(String nazwa, String opis, boolean nowosc, final Runnable akcja) {
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        k.setBackground(Ui.klikalny(this, Ui.ksztalt(this, Ui.KARTA2, 12, nowosc ? Ui.AKCENT : Ui.OBRYS, 1), 12));
+        if (nowosc) {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.bottomMargin = Ui.dp(this, 5);
+            k.addView(Ui.chip(this, TekstyPytanie.t(4), true), cp);
+        }
+        k.addView(Ui.tekst(this, nazwa, 15.5f, Ui.BIALY, true));
+        k.addView(Ui.tekst(this, opis, 12.5f, Ui.SZARY, false));
+        k.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                akcja.run();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(this, 10);
+        k.setLayoutParams(lp);
+        return k;
+    }
+
+    private void wybranyMotyw(String pakiet, String klucz, int nr) {
+        Gra.ustawieniaAplikacji(this).edit().putBoolean(klucz, true).apply();
+        if (oknoMotyw != null) Ui.zamknijOkno(oknoMotyw);
+        if (nr == Gra.motyw || !pakiet.equals(Gra.PAKIET)) return;      // Domyslny = nic nie zmieniamy
+        Gra.motyw = nr;
+        Gra.wyslij(this, TekstyMotyw.t(1));
     }
 }

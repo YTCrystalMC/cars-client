@@ -2,7 +2,7 @@ package com.crystalmc.carsclient;
 
 import java.util.HashMap;
 
-/** Przenoszenie zapisu ze starszej wersji gry do nowszej (Zapisy). Brakujace jezyki - po angielsku. */
+/** Przenoszenie zapisu miedzy wersjami gry (Zapisy): starsza -> nowsza oraz 1.3.4d -> 1.3.0v. Brakujace jezyki - po angielsku. */
 final class TekstyPrzenies {
     private TekstyPrzenies() {}
 
@@ -14,54 +14,54 @@ final class TekstyPrzenies {
     }
 
     static void dodaj() {
-        w("en", "Move save to a newer version",
-                "Take your progress from an older Cars to a newer one – like a real game update",
-                "Your save from %1$s will replace the save in %2$s.\n\nThe current save of %2$s is first put in its automatic backups. A save from a newer version cannot be moved back to an older one.",
+        w("en", "Move save between versions",
+                "Take your progress from one installed Cars to another",
+                "Your save from %1$s will replace the save in %2$s.\n\nThe current save of %2$s is first put in its automatic backups. Moving to an older version works only from 1.3.4d to 1.3.0v.",
                 "Save moved to %s",
                 "From which version?");
-        w("pl", "Przenieś zapis do nowszej wersji",
-                "Przenieś postęp ze starszego Cars do nowszego – jak w prawdziwej aktualizacji gry",
-                "Zapis z %1$s zastąpi zapis w %2$s.\n\nObecny zapis %2$s najpierw trafi do jego kopii automatycznych. Zapisu z nowszej wersji nie da się przenieść z powrotem do starszej.",
+        w("pl", "Przenieś zapis między wersjami",
+                "Przenieś postęp z jednej zainstalowanej wersji Cars do drugiej",
+                "Zapis z %1$s zastąpi zapis w %2$s.\n\nObecny zapis %2$s najpierw trafi do jego kopii automatycznych. Do starszej wersji można przenieść tylko zapis z 1.3.4d do 1.3.0v.",
                 "Zapis przeniesiony do %s",
                 "Z której wersji?");
-        w("ru", "Перенести сохранение в новую версию",
-                "Перенесите прогресс из старой версии Cars в новую – как при настоящем обновлении игры",
-                "Сохранение из %1$s заменит сохранение в %2$s.\n\nТекущее сохранение %2$s сначала попадёт в его автоматические копии. Сохранение из новой версии нельзя перенести обратно в старую.",
+        w("ru", "Перенести сохранение между версиями",
+                "Перенесите прогресс из одной установленной версии Cars в другую",
+                "Сохранение из %1$s заменит сохранение в %2$s.\n\nТекущее сохранение %2$s сначала попадёт в его автоматические копии. В более старую версию можно перенести только сохранение из 1.3.4d в 1.3.0v.",
                 "Сохранение перенесено в %s",
                 "Из какой версии?");
-        w("uk", "Перенести збереження в нову версію",
-                "Перенесіть прогрес зі старішої версії Cars у новішу – як під час справжнього оновлення гри",
-                "Збереження з %1$s замінить збереження в %2$s.\n\nПоточне збереження %2$s спершу потрапить до його автоматичних копій. Збереження з новішої версії не можна перенести назад у старішу.",
+        w("uk", "Перенести збереження між версіями",
+                "Перенесіть прогрес з однієї встановленої версії Cars до іншої",
+                "Збереження з %1$s замінить збереження в %2$s.\n\nПоточне збереження %2$s спершу потрапить до його автоматичних копій. До старішої версії можна перенести лише збереження з 1.3.4d до 1.3.0v.",
                 "Збереження перенесено в %s",
                 "З якої версії?");
-        w("de", "Spielstand in neuere Version übertragen",
-                "Übertrage deinen Fortschritt aus einem älteren Cars in ein neueres – wie bei einem echten Update",
-                "Der Spielstand aus %1$s ersetzt den Spielstand in %2$s.\n\nDer aktuelle Spielstand von %2$s kommt vorher in dessen automatische Sicherungen. Ein Spielstand aus einer neueren Version kann nicht zurück in eine ältere übertragen werden.",
+        w("de", "Spielstand zwischen Versionen übertragen",
+                "Übertrage deinen Fortschritt von einem installierten Cars in ein anderes",
+                "Der Spielstand aus %1$s ersetzt den Spielstand in %2$s.\n\nDer aktuelle Spielstand von %2$s kommt vorher in dessen automatische Sicherungen. In eine ältere Version geht es nur von 1.3.4d nach 1.3.0v.",
                 "Spielstand übertragen nach %s",
                 "Aus welcher Version?");
-        w("fr", "Transférer la sauvegarde vers une version plus récente",
-                "Transférez votre progression d’un ancien Cars vers un plus récent – comme une vraie mise à jour",
-                "La sauvegarde de %1$s remplacera celle de %2$s.\n\nLa sauvegarde actuelle de %2$s est d’abord placée dans ses sauvegardes automatiques. Une sauvegarde d’une version plus récente ne peut pas revenir vers une plus ancienne.",
+        w("fr", "Transférer la sauvegarde entre versions",
+                "Transférez votre progression d’un Cars installé vers un autre",
+                "La sauvegarde de %1$s remplacera celle de %2$s.\n\nLa sauvegarde actuelle de %2$s est d’abord placée dans ses sauvegardes automatiques. Vers une version plus ancienne, seul le transfert de 1.3.4d vers 1.3.0v est possible.",
                 "Sauvegarde transférée vers %s",
                 "Depuis quelle version ?");
-        w("es", "Pasar partida a una versión más nueva",
-                "Lleva tu progreso de un Cars antiguo a uno más nuevo, como en una actualización real",
-                "La partida de %1$s reemplazará la partida de %2$s.\n\nLa partida actual de %2$s se guarda antes en sus copias automáticas. Una partida de una versión más nueva no se puede pasar a una más antigua.",
+        w("es", "Pasar partida entre versiones",
+                "Lleva tu progreso de un Cars instalado a otro",
+                "La partida de %1$s reemplazará la partida de %2$s.\n\nLa partida actual de %2$s se guarda antes en sus copias automáticas. A una versión más antigua solo se puede pasar de 1.3.4d a 1.3.0v.",
                 "Partida pasada a %s",
                 "¿Desde qué versión?");
-        w("it", "Trasferisci salvataggio a una versione più nuova",
-                "Porta i tuoi progressi da un Cars più vecchio a uno più nuovo, come in un vero aggiornamento",
-                "Il salvataggio di %1$s sostituirà quello di %2$s.\n\nIl salvataggio attuale di %2$s viene prima messo nei suoi backup automatici. Un salvataggio di una versione più nuova non può tornare a una più vecchia.",
+        w("it", "Trasferisci salvataggio tra versioni",
+                "Porta i tuoi progressi da un Cars installato a un altro",
+                "Il salvataggio di %1$s sostituirà quello di %2$s.\n\nIl salvataggio attuale di %2$s viene prima messo nei suoi backup automatici. Verso una versione più vecchia si può trasferire solo da 1.3.4d a 1.3.0v.",
                 "Salvataggio trasferito in %s",
                 "Da quale versione?");
-        w("pt", "Transferir progresso para versão mais nova",
-                "Leve seu progresso de um Cars mais antigo para um mais novo, como numa atualização de verdade",
-                "O progresso de %1$s substituirá o progresso em %2$s.\n\nO progresso atual de %2$s vai antes para os backups automáticos dele. Um progresso de uma versão mais nova não pode voltar para uma mais antiga.",
+        w("pt", "Transferir progresso entre versões",
+                "Leve seu progresso de um Cars instalado para outro",
+                "O progresso de %1$s substituirá o progresso em %2$s.\n\nO progresso atual de %2$s vai antes para os backups automáticos dele. Para uma versão mais antiga, só é possível transferir de 1.3.4d para 1.3.0v.",
                 "Progresso transferido para %s",
                 "De qual versão?");
-        w("tr", "Kaydı yeni sürüme taşı",
-                "İlerlemeni eski bir Cars sürümünden yenisine taşı – gerçek bir güncelleme gibi",
-                "%1$s kaydı, %2$s içindeki kaydın yerini alacak.\n\n%2$s için mevcut kayıt önce otomatik yedeklerine konur. Yeni bir sürümün kaydı eski bir sürüme geri taşınamaz.",
+        w("tr", "Kaydı sürümler arasında taşı",
+                "İlerlemeni yüklü bir Cars sürümünden diğerine taşı",
+                "%1$s kaydı, %2$s içindeki kaydın yerini alacak.\n\n%2$s için mevcut kayıt önce otomatik yedeklerine konur. Eski bir sürüme yalnızca 1.3.4d’den 1.3.0v’ye taşınabilir.",
                 "Kayıt %s sürümüne taşındı",
                 "Hangi sürümden?");
         String[] en = M.get("en");

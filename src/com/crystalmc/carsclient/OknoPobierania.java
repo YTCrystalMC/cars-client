@@ -37,6 +37,8 @@ final class OknoPobierania {
     private Dialog d;
     private LinearLayout dol;
 
+    private ScrollView calosc;
+
     void pokaz(final Activity a) {
         final String j = Gra.jezyk;
         d = new Dialog(a);
@@ -91,6 +93,7 @@ final class OknoPobierania {
                 k.addView(lt);       // zegarek: cale okno sie przewija - bez drugiego przewijania w srodku
             } else {
                 ScrollView sv = new ScrollView(a);
+                sv.setVerticalScrollBarEnabled(false);
                 sv.addView(lt);
                 int maks = Math.max(Ui.dp(a, 70), a.getResources().getDisplayMetrics().heightPixels / 4);
                 k.addView(new Ograniczony(a, sv, maks));
@@ -124,7 +127,15 @@ final class OknoPobierania {
             sw.addView(k);
             d.setContentView(sw);
         } else {
-            d.setContentView(k);
+            // poziomo / dluzszy blad: cale okno sie przewija - wczesniej dolne przyciski byly uciete
+            ScrollView sw = new ScrollView(a);
+            sw.setVerticalScrollBarEnabled(false);
+            sw.setBackground(k.getBackground());
+            sw.setClipToOutline(true);
+            k.setBackground(null);
+            sw.addView(k);
+            calosc = sw;
+            d.setContentView(sw);
         }
         d.setCanceledOnTouchOutside(false);
         Window okno = d.getWindow();
@@ -300,6 +311,17 @@ final class OknoPobierania {
         TextView o = Ui.tekst(a, ok ? "✓  " + Teksty.t(j, "dl_done") : blad, 14, Ui.BIALY, false);
         o.setPadding(0, Ui.dp(a, 6), 0, 0);
         dol.addView(o);
+        if (!ok && blad != null && zadanie != null && Gra.P134.equals(zadanie.pakiet) && blad.startsWith(Teksty.t(j, "dl_official"))) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(a, 12);
+            dol.addView(Ui.przycisk(a, Teksty.t(j, "left_btn"), true, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    d.dismiss();
+                    Pozostalosci.start(a, Pozostalosci.PYTAJ);
+                }
+            }), lp);
+        }
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.END);
         r.setPadding(0, Ui.dp(a, 12), 0, 0);
@@ -319,6 +341,12 @@ final class OknoPobierania {
             }
         }));
         dol.addView(r);
+        if (calosc != null) calosc.post(new Runnable() {
+            @Override
+            public void run() {
+                calosc.fullScroll(View.FOCUS_DOWN);     // wynik i przyciski od razu widoczne
+            }
+        });
         if (ok && poInstalacji != null) poInstalacji.run();
     }
 

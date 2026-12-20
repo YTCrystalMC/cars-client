@@ -210,6 +210,23 @@ final class Pobieranie {
         if (z.pakiet.length() > 0 && !z.pakiet.equals(a.getPackageName()) && Gra.jest(a, z.pakiet)) {
             try {
                 if (pm.checkSignatures(a.getPackageName(), z.pakiet) != PackageManager.SIGNATURE_MATCH) {
+                    if (Gra.P134.equals(z.pakiet) && Gra.stan(a, z.pakiet) == Gra.OFICJALNA) {
+                        // od razu droga dalej: kopia zapisu, a po niej usuniecie oryginalnej gry
+                        new android.app.AlertDialog.Builder(a, Ui.dialog())
+                                .setMessage(Teksty.t(j, "dl_official"))
+                                .setPositiveButton(Teksty.t(j, "backup_first"), new android.content.DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(android.content.DialogInterface d, int i) {
+                                        Gra.wybrana = String.valueOf(Gra.wersja(a, z.pakiet));
+                                        Gra.wczytaj(a);
+                                        ZapisyActivity.odRazuOficjalna = true;
+                                        Baza.idz(a, Baza.ZAPISY);
+                                    }
+                                })
+                                .setNegativeButton(Teksty.t(j, "cancel"), null)
+                                .show();
+                        return;
+                    }
                     Ui.info(a, Teksty.t(j, "dl_official"));
                     return;
                 }
@@ -578,11 +595,27 @@ final class Pobieranie {
             int kod = p.waitFor();
             if (wyj.contains("Success")) return null;
             if (z.metoda == ROOT && kod != 0 && wyj.trim().length() == 0) return Teksty.t(Gra.jezyk, "root_none");
-            if (wyj.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) return Teksty.t(Gra.jezyk, "dl_official");
+            if (wyj.contains("INSTALL_FAILED_")) return powod(wyj.trim(), false);
             return wyj.trim().length() > 0 ? wyj.trim() : "exit " + kod;
         } finally {
             p.destroy();
         }
+    }
+
+    /**
+     * Tekst bledu instalacji. "Konflikt" to nie tylko inny podpis tej samej gry: takze uprawnienie albo dostawca zajety
+     * przez inna aplikacje (np. inna gre Gameloftu) - wtedy podajemy jej nazwe. Dokladny kod Androida zawsze na koncu.
+     */
+    static String powod(String kod, boolean konflikt) {
+        if (kod == null) return konflikt ? Teksty.t(Gra.jezyk, "dl_official") : null;
+        String krotki = kod.length() > 260 ? kod.substring(0, 260) + "…" : kod;
+        if (kod.contains("DUPLICATE_PERMISSION") || kod.contains("CONFLICTING_PROVIDER")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:owned|used) by ([A-Za-z0-9_.]+)").matcher(kod);
+            return String.format(Teksty.t(Gra.jezyk, "block_app"), m.find() ? m.group(1) : "?") + "\n\n" + krotki;
+        }
+        if (konflikt || kod.contains("UPDATE_INCOMPATIBLE") || kod.contains("DELETE_KEEP_DATA"))   // DELETE_KEEP_DATA = ukryta resztka po odinstalowaniu
+            return Teksty.t(Gra.jezyk, "dl_official") + "\n\n" + krotki;
+        return krotki;
     }
 
     private static String czytaj(InputStream in) {
@@ -647,7 +680,7 @@ final class Pobieranie {
                         p.koniec(false, null, true);
                     } else {
                         String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                        if (st == PackageInstaller.STATUS_FAILURE_CONFLICT) m = Teksty.t(Gra.jezyk, "dl_official");
+                        m = powod(m, st == PackageInstaller.STATUS_FAILURE_CONFLICT);
                         p.koniec(false, m == null ? "status " + st : m, false);
                     }
                 }
@@ -707,7 +740,7 @@ final class Pobieranie {
      *  "Aktualizuj" z Ver. 0/12 -> 12). */
     static void zapamietajLatke(Context c, Zadanie z) {
         if (z == null || z.latka <= 0 || z.pakiet.length() == 0) return;
-        String k = Gra.P110.equals(z.pakiet) ? "latka_110" : "latka";
+        String k = Gra.klucz("latka", z.pakiet);
         Gra.ustawieniaAplikacji(c).edit().putInt(k, z.latka).apply();
     }
 

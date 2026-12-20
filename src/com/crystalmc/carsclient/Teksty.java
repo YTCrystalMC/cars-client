@@ -216,6 +216,7 @@ final class Teksty {
         TekstyInfo.dodaj();
         TekstyWersje.dodaj();
         TekstyPrzenies.dodaj();
+        TekstyPozostalosci.dodaj();
     }
 
     static int indeks(String kod) {

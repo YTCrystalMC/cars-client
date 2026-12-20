@@ -246,7 +246,7 @@ final class Raport {
         sekcja(s, "Cars Client");
         s.append("version: ").append(wersjaCs(c)).append('\n');
         s.append("language: ").append(Gra.jezyk).append("  system locale: ").append(Locale.getDefault()).append('\n');
-        s.append("selected mode: ").append(Gra.tryb == 1 ? "Full screen" : "Classic 16:9")
+        s.append("selected mode: ").append(Ui.prawdziwyZegarek ? (Gra.tryb == 1 ? "Watch: full dial" : Gra.tryb == 2 ? "Watch: full width" : "Watch: whole picture") : Gra.tryb == 1 ? "Full screen" : "Classic 16:9")
                 .append("  render height: ").append(Gra.wysokosc == 0 ? "native" : Gra.wysokosc + "p").append('\n');
         s.append("game state: ").append(nazwaStanu(Gra.stan(c))).append('\n');
 

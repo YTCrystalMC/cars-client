@@ -66,7 +66,7 @@ public final class KopieActivity extends Baza {
         Ui.motyw(this);
         String a = getIntent().getStringExtra("auto");
         if (a != null) {
-            if (Gra.P134.equals(a) || Gra.P110.equals(a)) autoPakiet = a;
+            if (Gra.P134.equals(a) || Gra.wersjaOsobna(a) != null) autoPakiet = a;
             else finish();
         }
         String f = getIntent().getStringExtra("folder");
@@ -156,7 +156,7 @@ public final class KopieActivity extends Baza {
 
     /** Gra, z ktorej pochodzi kopia (po wersji zapisanej w ZIP). */
     static String pakietDla(String wersja) {
-        return wersja != null && wersja.startsWith("1.1") ? Gra.P110 : Gra.P134;
+        return wersja != null && wersja.startsWith("1.1") ? Gra.P110 : wersja != null && wersja.startsWith("1.3.0") ? Gra.P130 : Gra.P134;
     }
 
     interface WyborGry {
@@ -487,11 +487,17 @@ public final class KopieActivity extends Baza {
         String wersja = inf == null ? null : inf.wersjaGry() != null ? inf.wersjaGry() : inf.oficjalna ? t("inf_official") : null;
         TextView chipWersji = wersja != null ? Ui.chip(this, wersja, true) : null;
         if (staty.getChildCount() > 0 || chipWersji != null) {
-            int szer = getResources().getConfiguration().screenWidthDp;
+            int szer = Ui.szerDp(this);
             boolean szeroki = szer >= 600;
             TextView n = (TextView) kol.getChildAt(0);
             kol.removeViewAt(0);
-            n.setMaxWidth(Ui.dp(this, szer * (szeroki ? 0.4f : 0.42f)));
+            int maksNazwy = Ui.dp(this, szer * (szeroki ? 0.4f : 0.42f));
+            if (chipWersji != null) {          // waski ekran: dluga nazwa (data) sciskala znaczek wersji do jednej litery w wierszu
+                chipWersji.setSingleLine(true);
+                chipWersji.measure(0, 0);
+                if (!szeroki) maksNazwy = Math.max(Ui.dp(this, 80), Math.min(maksNazwy, Ui.dp(this, szer - 190) - chipWersji.getMeasuredWidth()));
+            }
+            n.setMaxWidth(maksNazwy);
             LinearLayout linia = new LinearLayout(this);
             linia.setGravity(android.view.Gravity.CENTER_VERTICAL);
             linia.addView(n, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -529,7 +535,7 @@ public final class KopieActivity extends Baza {
         LinearLayout s = Ui.stat(this, znak, tlo, kolor, tekst, 18, 13.5f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMarginStart(Ui.dp(this, l.getChildCount() == 0 ? 6 : 12));
-        if (l.getChildCount() == 0 && getResources().getConfiguration().screenWidthDp < 600) lp.setMarginStart(0);
+        if (l.getChildCount() == 0 && Ui.szerDp(this) < 600) lp.setMarginStart(0);
         l.addView(s, lp);
     }
 
@@ -565,6 +571,7 @@ public final class KopieActivity extends Baza {
         info(l, "inf_device", k.urzadzenie == null ? null : k.urzadzenie + (k.android != null ? " · Android " + k.android : ""));
         info(l, "inf_size", (k.pliki >= 0 ? String.format(t("files_count"), k.pliki) + " · " : "") + rozmiar(k.rozmiar));
         ScrollView s = new ScrollView(this);
+        s.setVerticalScrollBarEnabled(false);
         s.addView(l);
         new AlertDialog.Builder(this, Ui.dialog()).setTitle(nazwa).setView(s).setPositiveButton("OK", null).show();
     }
@@ -673,6 +680,7 @@ public final class KopieActivity extends Baza {
     private void zbuduj() {
         final int przewiniecie = lista != null ? lista.getScrollY() : 0;
         final ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         lista = sv;
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
@@ -814,17 +822,23 @@ public final class KopieActivity extends Baza {
     /** Nasze gry (z dostawca), ktorych automatyczne kopie mozna pokazac - od najnowszej wersji. */
     private java.util.List<String> pakietyAuto() {
         java.util.ArrayList<String> w = new java.util.ArrayList<>();
-        for (String p : new String[]{Gra.P134, Gra.P110}) if (Gra.stan(this, p) == Gra.OK) w.add(p);
+        for (String p : Gra.naszePakiety()) if (Gra.stan(this, p) == Gra.OK) w.add(p);
         return w;
     }
 
     /** Numer wersji do porownan: mniejszy = nowsza (kolejnosc IKONY_WERSJI). */
     private int wiek(String p) {
         int n = Gra.nrWersji(Gra.wersja(this, p));
-        return n >= 0 ? n : Gra.P110.equals(p) ? 4 : 0;
+        String os = Gra.wersjaOsobna(p);
+        return n >= 0 ? n : os != null ? Gra.nrWersji(os) : 0;
     }
 
-    /** Pary starsza -> nowsza z zainstalowanych gier; jedna para od razu, kilka - wybor zrodla. */
+    /** Starsza -> nowsza, a oprocz tego 1.3.4d -> 1.3.0v (zapis przerabia ZapisDla130 w Gra.wywolaj). */
+    private boolean moznaPrzeniesc(String z, String c) {
+        return wiek(c) < wiek(z) || Gra.P134.equals(z) && Gra.P130.equals(c);
+    }
+
+    /** Pary skad -> dokad z zainstalowanych gier (moznaPrzeniesc). */
     private void wybierzPrzeniesienie() {
         final java.util.List<String> gry = pakietyAuto();
         java.util.Collections.sort(gry, new java.util.Comparator<String>() {
@@ -833,9 +847,14 @@ public final class KopieActivity extends Baza {
                 return wiek(a) - wiek(b);   // od najnowszej
             }
         });
-        // krok 1: z ktorej gry (taka, dla ktorej jest nowsza zainstalowana)
+        // krok 1: z ktorej gry (taka, z ktorej jest dokad przeniesc)
         final java.util.ArrayList<String> zrodla = new java.util.ArrayList<>();
-        for (String p : gry) if (wiek(p) > wiek(gry.get(0))) zrodla.add(p);
+        for (String p : gry)
+            for (String c : gry)
+                if (moznaPrzeniesc(p, c)) {
+                    zrodla.add(p);
+                    break;
+                }
         if (zrodla.isEmpty()) return;
         java.util.Collections.reverse(zrodla);   // od najstarszej
         // zawsze oba kroki (skad -> dokad), nawet gdy wybor jest jeden - uzytkownik widzi, co sie dzieje
@@ -853,10 +872,10 @@ public final class KopieActivity extends Baza {
                 .show();
     }
 
-    /** Krok 2: do ktorej nowszej gry. */
+    /** Krok 2: do ktorej gry. */
     private void wybierzCel(final String zrodlo, java.util.List<String> gry) {
         final java.util.ArrayList<String> cele = new java.util.ArrayList<>();
-        for (String p : gry) if (wiek(p) < wiek(zrodlo)) cele.add(p);   // od najnowszej
+        for (String p : gry) if (moznaPrzeniesc(zrodlo, p)) cele.add(p);   // od najnowszej
         if (cele.isEmpty()) return;
         String[] nazwy = new String[cele.size()];
         for (int i = 0; i < nazwy.length; i++) nazwy[i] = nazwaGry(zrodlo) + "  →  " + nazwaGry(cele.get(i));
@@ -927,12 +946,14 @@ public final class KopieActivity extends Baza {
     /** "Cars 1.3.4d" - wersja zainstalowanej gry. */
     private String nazwaGry(String p) {
         String w = Gra.wersja(this, p);
-        return "Cars " + (w != null ? w : Gra.P110.equals(p) ? Gra.W110 : "");
+        String os = Gra.wersjaOsobna(p);
+        return "Cars " + (w != null ? w : os != null ? os : "");
     }
 
     private int ikonaGry(String p) {
         int n = Gra.nrWersji(Gra.wersja(this, p));
-        return n >= 0 ? Gra.IKONY_WERSJI[n] : Gra.P110.equals(p) ? R.drawable.w110 : R.drawable.w134;
+        if (n < 0 && Gra.wersjaOsobna(p) != null) n = Gra.nrWersji(Gra.wersjaOsobna(p));
+        return n >= 0 ? Gra.IKONY_WERSJI[n] : R.drawable.w134;
     }
 
     /** Glowna lista: ile automatycznych kopii ma kazda gra. */
@@ -1372,7 +1393,8 @@ public final class KopieActivity extends Baza {
                     public void onClick(DialogInterface d, int i) {
                         if (!gra.equals(Gra.PAKIET)) {   // kopia innej gry niz wybrana na Starcie - grac w te
                             String w = Gra.wersja(KopieActivity.this, gra);
-                            Gra.wybrana = Gra.P110.equals(gra) ? Gra.W110 : w != null ? w : "";
+                            String os = Gra.wersjaOsobna(gra);
+                            Gra.wybrana = os != null ? os : w != null ? w : "";
                             Gra.wczytaj(KopieActivity.this);
                         }
                         Gra.uruchom(KopieActivity.this);
