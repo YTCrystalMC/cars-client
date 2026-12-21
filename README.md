@@ -8,13 +8,14 @@
 
 [![Version](https://img.shields.io/badge/version-1.2-E53935?style=for-the-badge)](../../releases)
 [![Android](https://img.shields.io/badge/Android-5.0%20–%2017-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
+[![32 & 64-bit](https://img.shields.io/badge/32%20%26%2064--bit-supported-8E24AA?style=for-the-badge)](#requirements)
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-supported-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#wear-os)
 [![Languages](https://img.shields.io/badge/languages-32-1E88E5?style=for-the-badge)](#features)
 [![YouTube](https://img.shields.io/badge/YouTube-YTCrystalMC-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q)
 
 Made by **YTCrystalMC**
 
-[**Download**](../../releases/latest) · [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=cars-client) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
+[**Download**](../../releases/latest) · [Website](https://ytcrystalmc.github.io/cars-client/) · [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=cars-client) · [Features](#features) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
 
 </div>
 
@@ -51,7 +52,7 @@ After that the app updates itself – no need to come back here.
 
 ## Requirements
 
-- Android **5.0 or newer** (tested up to Android 16)
+- Android **5.0 or newer** (tested up to Android 16), **32-bit and 64-bit** devices – the app recommends the right game build for your phone
 - <a id="wear-os"></a>**Wear OS** watches are supported (tested on a Samsung Galaxy Watch) – the watch layout turns on automatically
 - For Root / Shizuku installation: a rooted phone or a running [Shizuku](https://shizuku.rikka.app/)
 - Internet only for downloads and update checks – everything else works offline
