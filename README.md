@@ -39,11 +39,11 @@ Made by **YTCrystalMC**
 
 Cars: Fast as Lightning is a game a lot of people remember fondly, and more and more of them want to play it again for the nostalgia. The problem is installing it. It's not just "tap the APK" – the game files have to go into a folder that Android 11+ locks, and only root, Shizuku or ADB can get in there.
 
-I ran into this myself in 2022. I wanted to play it again, but back then I didn't know enough to get it working. Then, while fixing an old device, I found my own save from 2015 on it and got hooked again. I wanted to make a small app that changes two screen settings – and kind of by accident it turned into what Cars Client is now.
+I ran into this myself in 2021. I wanted to play it again, but back then I didn't know enough to get it working. Then, while fixing an old device, I found my own save from 2015 on it and got hooked again. I wanted to make a small app that changes two screen settings – and kind of by accident it turned into what Cars Client is now.
 
 It became a really useful tool for the players and modders on the Cars: Fast As Lightning modding Discord. I fix the bugs people send me and the ones they post on that server, and I'm planning to keep growing it and making it better. That's also why I'm putting it on more stores. The repo here is only about a week old, but I worked on the project for longer before publishing it.
 
-I use AI (Claude) as a tool – mostly when I don't know how something inside the game works, it saves me a lot of time digging through 2015 game code. That's why the commits have a co-author line. But the ideas, the decisions and the testing are mine: every build is tested by hand on real devices, from an Android 5 tablet to Android 16 phones and a Wear OS watch, and most changes come straight from player bug reports.
+I use AI (Claude) as a tool – mostly when I don't know how something inside the game works, it saves me a lot of time digging through 2014 game code. That's why the commits have a co-author line. But the ideas, the decisions and the testing are mine: every build is tested by hand on real devices, from an Android 5 tablet to Android 16 phones and a Wear OS watch, and most changes come straight from player bug reports.
 
 **Feedback:** the *Report a bug* button in the app · crystalmc.app@gmail.com · the Cars: Fast As Lightning modding Discord · YouTube: [YTCrystalMC](https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q)
 
