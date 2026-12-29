@@ -19,7 +19,7 @@ import android.widget.TextView;
  */
 public final class WersjeActivity extends Baza {
     /** Numer latki YTCrystalMC w wersjach do pobrania. */
-    static final int LATKA_DOSTEPNA = 14;
+    static final int LATKA_DOSTEPNA = 15;
 
     /** {ikona, nazwa wersji, bity (0 = wkrotce)} */
     private static final Object[][] LISTA = {
@@ -27,10 +27,12 @@ public final class WersjeActivity extends Baza {
             {R.drawable.w134, "1.3.4d", 32},
             {R.drawable.w130, "1.3.0v", 64},
             {R.drawable.w130, "1.3.0v", 32},
-            {R.drawable.w122, "1.2.2b", 0},
+            {R.drawable.w122, "1.2.2b", 64},
+            {R.drawable.w122, "1.2.2b", 32},
             {R.drawable.w110, "1.1.0g", 64},
             {R.drawable.w110, "1.1.0g", 32},
-            {R.drawable.w101, "1.0.1g", 0},
+            {R.drawable.w101, "1.0.1g", 64},
+            {R.drawable.w101, "1.0.1g", 32},
     };
 
     @Override
