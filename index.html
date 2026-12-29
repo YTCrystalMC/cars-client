@@ -4,80 +4,150 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cars Client – Cars: Fast as Lightning launcher for Android</title>
-<meta name="description" content="Cars Client is a free, open source launcher that installs, updates and runs the fan-patched Cars: Fast as Lightning on 32-bit and 64-bit Android phones (5.0 up to the newest Android), and even Wear OS watches.">
+<meta name="description" content="Cars Client is a free, open source launcher that installs, updates and runs the fan-patched Cars: Fast as Lightning on 32-bit and 64-bit Android phones (5.0 up to the newest Android), with cloud save, backups and town themes.">
 <link rel="canonical" href="https://ytcrystalmc.github.io/cars-client/">
 <link rel="icon" href="icon.png">
-<meta property="og:title" content="Cars Client">
-<meta property="og:description" content="Free launcher for the fan-patched Cars: Fast as Lightning on modern Android.">
+<meta name="theme-color" content="#101216">
+<meta property="og:title" content="Cars Client 1.3">
+<meta property="og:description" content="Free launcher for the fan-patched Cars: Fast as Lightning on modern Android. Five game versions, cloud save and town themes.">
 <meta property="og:image" content="https://ytcrystalmc.github.io/cars-client/1_start.jpg">
 <meta property="og:url" content="https://ytcrystalmc.github.io/cars-client/">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cars Client","operatingSystem":"Android 5.0+","applicationCategory":"GameApplication","url":"https://ytcrystalmc.github.io/cars-client/","downloadUrl":"https://github.com/YTCrystalMC/cars-client/releases/latest","author":{"@type":"Person","name":"YTCrystalMC"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cars Client","softwareVersion":"1.3","operatingSystem":"Android 5.0+","applicationCategory":"GameApplication","url":"https://ytcrystalmc.github.io/cars-client/","downloadUrl":"https://github.com/YTCrystalMC/cars-client/releases/latest","author":{"@type":"Person","name":"YTCrystalMC"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:dark;--bg:#101216;--card:#1a1d23;--line:#2b3038;--text:#eceef1;--dim:#adb3bc;--red:#d32f2f;--link:#ff8a80}
 *{box-sizing:border-box}
-body{margin:0;background:#15171a;color:#e8eaed;font:17px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
-main{max-width:960px;margin:0 auto;padding:40px 20px}
-header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-header img{width:112px;height:112px}
-h1{font-size:2.5rem;line-height:1.1;margin:0 0 8px}
-h2{font-size:1.45rem;margin:44px 0 12px}
-p{margin:0 0 14px;max-width:68ch}
-header p{margin:0;color:#b6bbc2}
-a{color:#ff8a80}
-.go{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 10px}
-.go a{padding:13px 24px;border-radius:10px;font-weight:600;text-decoration:none;color:#fff;background:#c62828}
-.go a+a{background:#2b2f35}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+.w{max-width:1080px;margin:0 auto;padding:0 20px}
+a{color:var(--link)}
+a:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1{font-size:clamp(2.4rem,7vw,3.8rem);line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,4vw,2rem);line-height:1.2;margin:0 0 8px}
+h3{font-size:1.1rem;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch}
+section{padding:44px 0}
+.lead{color:var(--dim);margin-bottom:22px}
+.top{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.top::before{content:"";position:absolute;inset:-20px;background:url(town_neon.jpg) center/cover;filter:blur(7px) brightness(.36)}
+.top::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,var(--bg))}
+.top .w{position:relative;z-index:1;padding-top:56px;padding-bottom:44px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px;align-items:center}
+.top img.i{width:92px;height:92px;display:block;margin-bottom:18px}
+.top p{font-size:1.12rem;color:#dfe2e6}
+.shot{width:100%;height:auto;display:block;border-radius:14px;border:1px solid #ffffff22;box-shadow:0 18px 50px #0009}
+.go{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 14px}
+.go a{padding:13px 24px;border-radius:12px;font-weight:600;text-decoration:none;color:#fff;background:var(--red)}
+.go a+a{background:#ffffff1f}
 .go a:hover{filter:brightness(1.15)}
-a:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.hero,.shots img{width:100%;height:auto;display:block;border-radius:12px}
-.hero{margin-top:30px}
-.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
-li{margin-bottom:8px;max-width:68ch}
-footer{margin-top:48px;padding-top:20px;border-top:1px solid #2f343a;color:#a0a6ad;font-size:.9rem}
+.top small{color:#c3c8cf;font-size:.92rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.c p{margin:0;color:var(--dim)}
+.c span{font-size:1.6rem;line-height:1;display:block;margin-bottom:10px}
+.pics{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+figure{margin:0;grid-column:span 2}
+figure:nth-child(-n+2){grid-column:span 3}
+.two figure{grid-column:span 3}
+figure img{width:100%;height:auto;display:block;border-radius:12px}
+figcaption{margin-top:7px;color:var(--dim);font-size:.95rem}
+.t{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:.92rem}
+.new{background:var(--red);color:#fff;font-size:.78rem;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px}
+ol{padding-left:22px;margin:0}
+li{margin-bottom:8px;max-width:66ch}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:10px 0 2px;color:var(--dim)}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:.92rem}
+@media(max-width:760px){.top .w{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:36px}figure,figure:nth-child(-n+2){grid-column:span 6}section{padding:32px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<main>
-<header>
-<img src="icon.png" alt="Cars Client icon" width="112" height="112">
-<div><h1>Cars Client</h1><p>Launcher for the fan-patched <em>Cars: Fast as Lightning</em> on modern Android</p></div>
-</header>
+<header class="top">
+<div class="w">
+<div>
+<img class="i" src="icon.png" alt="" width="92" height="92">
+<h1>Cars Client</h1>
+<p>Play the fan-patched <em>Cars: Fast as Lightning</em> on modern Android. One app installs the game, keeps it updated and looks after your save.</p>
 <nav class="go">
-<a href="https://github.com/YTCrystalMC/cars-client/releases/latest">Download from GitHub</a>
+<a href="https://github.com/YTCrystalMC/cars-client/releases/latest">Download Cars Client 1.3</a>
 <a href="https://github.com/YTCrystalMC/cars-client">Source code</a>
 </nav>
-<p>Free and open source. Works on <strong>32-bit and 64-bit</strong> devices, from <strong>Android 5.0 up to the newest Android</strong>.</p>
-<img class="hero" src="1_start.jpg" alt="Cars Client start screen with the Play button, level, coins and gems">
-<h2>What it does</h2>
-<ul>
-<li><strong>Installs the game.</strong> Pick a version of Cars: Fast as Lightning (1.3.4d, 1.3.0v or 1.1.0g, 32-bit or 64-bit) and the app downloads, installs and updates it.</li>
-<li><strong>Looks after your save.</strong> Automatic backups, export and import, and moving your progress between game versions.</li>
-<li><strong>Changes the town.</strong> Christmas, Chinese New Year, snow and night themes, or Automatic, which follows your device's date and time.</li>
-<li><strong>Fits your screen.</strong> Classic 16:9 or full screen, plus a performance mode for slower phones.</li>
-<li><strong>Speaks 32 languages.</strong></li>
-<li><strong>Runs on your watch.</strong> Wear OS watches are supported too, with a small layout made for the round screen.</li>
-</ul>
-<h2>Screenshots</h2>
-<div class="shots">
-<img loading="lazy" src="2_versions.jpg" alt="Cars Client list of game versions to install">
-<img loading="lazy" src="3_display.jpg" alt="Cars Client display settings">
-<img loading="lazy" src="4_saves.jpg" alt="Cars Client save backups">
-<img loading="lazy" src="5_appearance.jpg" alt="Cars Client appearance settings">
+<small>Free and open source. No ads. Android 5.0 and newer, 32-bit and 64-bit.</small>
 </div>
+<img class="shot" src="1_start.jpg" width="1280" height="720" alt="Cars Client start screen with the Play button, level, coins and gems">
+</div>
+</header>
+<main class="w">
+<section>
+<h2>New in version 1.3</h2>
+<p class="lead">Our biggest update yet.</p>
+<div class="grid">
+<div class="c"><span aria-hidden="true">🚗</span><h3>Two more game versions</h3><p>1.2.2b, the ICE update, and 1.0.1g, the very first release of the game.</p></div>
+<div class="c"><span aria-hidden="true">☁️</span><h3>Cloud save</h3><p>Play one Cars 1.3.4d save on all your devices through your own Google Drive. Off until you turn it on.</p></div>
+<div class="c"><span aria-hidden="true">⚡</span><h3>Performance mode</h3><p>Rebuilt from scratch for a smoother town and races on slower phones, in every game version.</p></div>
+<div class="c"><span aria-hidden="true">🎮</span><h3>Optional cheats</h3><p>Set coins, gems and fuel, or unlock all cars and paint jobs. Your save is copied first.</p></div>
+<div class="c"><span aria-hidden="true">💾</span><h3>Better backups</h3><p>Automatic copies sorted into folders for each game. Your own copies are never deleted automatically.</p></div>
+<div class="c"><span aria-hidden="true">🖥️</span><h3>Full screen fixes</h3><p>Race camera, garage, shop, map and win windows now fit wide phones.</p></div>
+</div>
+</section>
+<section>
+<h2>Pick a look for your town</h2>
+<p class="lead">Choose a theme yourself, or use Automatic, which follows your device's date and time. Themes depend on the game version.</p>
+<div class="pics">
+<figure><img loading="lazy" src="town_night.jpg" width="1280" height="720" alt="Radiator Springs at night with snow and Christmas decorations"><figcaption>Christmas night</figcaption></figure>
+<figure><img loading="lazy" src="town_neon.jpg" width="1280" height="720" alt="Town at night with neon lights along the streets"><figcaption>Neon</figcaption></figure>
+<figure><img loading="lazy" src="town_christmas.jpg" width="1280" height="720" alt="Town covered in snow with Christmas decorations"><figcaption>Snow and Christmas</figcaption></figure>
+<figure><img loading="lazy" src="town_melting.jpg" width="1280" height="720" alt="Town with patches of melting snow"><figcaption>Melting snow</figcaption></figure>
+<figure><img loading="lazy" src="town_classic.jpg" width="1280" height="720" alt="Town in its classic summer look"><figcaption>Classic</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>Game versions</h2>
+<p class="lead">Each one is a separate game with its own save, so you can keep them all installed.</p>
+<div class="t"><table>
+<tr><th>Version</th><th>What it is</th></tr>
+<tr><td><strong>1.3.4d</strong></td><td>The newest one, with cloud save</td></tr>
+<tr><td><strong>1.3.0v</strong></td><td>The Amazon version</td></tr>
+<tr><td><strong>1.2.2b</strong><span class="new">NEW</span></td><td>The ICE update</td></tr>
+<tr><td><strong>1.1.0g</strong></td><td>An early version with a winter town</td></tr>
+<tr><td><strong>1.0.1g</strong><span class="new">NEW</span></td><td>The very first release</td></tr>
+</table></div>
+</section>
+<section>
+<h2>Inside the app</h2>
+<p class="lead">Available in 32 languages, with light, dark and OLED looks.</p>
+<div class="pics two">
+<figure><img loading="lazy" src="2_versions.jpg" width="1280" height="720" alt="Cars Client list of game versions to install"><figcaption>Install and update game versions</figcaption></figure>
+<figure><img loading="lazy" src="3_display.jpg" width="1280" height="720" alt="Cars Client display settings"><figcaption>Full screen, themes and graphics</figcaption></figure>
+<figure><img loading="lazy" src="4_saves.jpg" width="1280" height="720" alt="Cars Client saves page"><figcaption>Cloud save, backups, export and import</figcaption></figure>
+<figure><img loading="lazy" src="5_appearance.jpg" width="1280" height="720" alt="Cars Client appearance settings"><figcaption>Make the app look your way</figcaption></figure>
+</div>
+</section>
+<section id="install">
 <h2>How to install</h2>
 <ol>
-<li>Download the APK from the <a href="https://github.com/YTCrystalMC/cars-client/releases/latest">latest release</a> and open it.</li>
+<li>Download the APK from the <a href="https://github.com/YTCrystalMC/cars-client/releases/latest">latest release</a> and open it. If Android asks, allow installing apps from this source.</li>
 <li>Open <strong>Versions</strong> in Cars Client and download the game version you want.</li>
 <li>Press <strong>Play</strong>. New versions show up in the app when they are out.</li>
 </ol>
-<h2>Help</h2>
-<p>Found a bug? Use <strong>Report a bug</strong> in the app, or open an <a href="https://github.com/YTCrystalMC/cars-client/issues">issue on GitHub</a>.</p>
-<footer>
-<p>Made by <a href="https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q">YTCrystalMC</a> · <a href="privacy.html">Privacy</a></p>
-<p>Unofficial fan project. Not affiliated with, endorsed or sponsored by Gameloft or Disney/Pixar. Cars and all related names are trademarks of their respective owners.</p>
-</footer>
+</section>
+<section>
+<h2>Questions</h2>
+<details><summary>Will I lose my save when I update?</summary><p>No. Updating keeps your save. You can also make a backup in Saves before you start.</p></details>
+<details><summary>What can cloud save see on my Google Drive?</summary><p>Only the files Cars Client created itself. Saves go straight from your device to your own Drive. Details are in the <a href="privacy.html">privacy policy</a>.</p></details>
+<details><summary>Does it work without internet?</summary><p>Yes. You only need internet for downloads, updates and cloud save. If you play offline with cloud save on, your save is sent when the internet is back.</p></details>
+<details><summary>Does it work on a watch?</summary><p>Cars Client and Cars 1.3.4d run on Wear OS watches, with a small layout made for the round screen. Cloud save isn't ready for watches yet.</p></details>
+<details><summary>I found a bug. Where do I report it?</summary><p>Tap <strong>Report a bug</strong> in the app, or open an <a href="https://github.com/YTCrystalMC/cars-client/issues">issue on GitHub</a>.</p></details>
+</section>
 </main>
+<footer><div class="w">
+<p>Made by <a href="https://www.youtube.com/channel/UChc0az0dZMjvTRZ16z1cT5Q">YTCrystalMC</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/YTCrystalMC/cars-client">GitHub</a></p>
+<p>Unofficial fan project. Not affiliated with, endorsed or sponsored by Gameloft or Disney/Pixar. Cars and all related names are trademarks of their respective owners.</p>
+</div></footer>
 </body>
 </html>
