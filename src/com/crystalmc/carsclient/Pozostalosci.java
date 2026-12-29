@@ -58,7 +58,7 @@ final class Pozostalosci {
         l.add("🔐  Root");
         l.add(Ui.emoji("🧩", "🔌") + "  Shizuku" + (Build.VERSION.SDK_INT < 24 ? "  (Android 7+)" : ""));
         l.add("💻  " + t("method_pc"));
-        if (Gra.stan(a, P) == Gra.OFICJALNA) l.add("🗑  " + t("uninstall"));   // widoczna gra: zwykle okno systemu, bez roota
+        if (Gra.stan(a, P) == Gra.OFICJALNA) l.add(Ui.emoji("🗑", "🚮") + "  " + t("uninstall"));   // widoczna gra: zwykle okno systemu, bez roota
         new AlertDialog.Builder(a, Ui.dialog())
                 .setTitle(t("left_title"))
                 .setItems(l.toArray(new String[0]), new DialogInterface.OnClickListener() {

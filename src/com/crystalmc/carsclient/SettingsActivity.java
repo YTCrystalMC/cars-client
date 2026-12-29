@@ -12,9 +12,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Ustawienia: Wyglad (motyw, kolor, napisy, obracanie), Jezyk, Aktualizacje, O aplikacji (zgloszenie bledu). */
+/** Ustawienia: Wyglad (motyw, kolor, napisy, obracanie), Jezyk, Cheaty (Cheaty.java), Aktualizacje, O aplikacji (zgloszenie bledu). */
 public final class SettingsActivity extends Baza {
-    private static int karta = 0;     // 0 wyglad, 1 jezyk, 2 aktualizacje, 3 o aplikacji
+    private static int karta = 0;     // 0 wyglad, 1 jezyk, 2 aktualizacje, 3 o aplikacji, 4 cheaty
+    private static final int[] KOLEJNOSC = {0, 1, 4, 2, 3};
     private int klikniecia = 0;
     private long ostatnieKlikniecie = 0;
 
@@ -35,6 +36,26 @@ public final class SettingsActivity extends Baza {
         zbuduj();
     }
 
+    /** Start -> "Cheaty" na karcie zapisu. */
+    static void cheaty(android.app.Activity a) {
+        karta = 4;
+        Baza.zapomnijZrzuty();     // podglad przy przesuwaniu pokazywalby poprzednia zakladke
+        Baza.idz(a, USTAWIENIA);
+    }
+
+    /** "Anuluj" w oknie "Wlaczyc cheaty?": na Start, a Ustawienia otworza sie nastepnym razem na Wygladzie. */
+    void zCheatowNaStart() {
+        karta = 0;
+        Baza.zapomnijZrzuty();
+        Baza.idz(this, START);
+    }
+
+    @Override
+    protected void onDestroy() {
+        Cheaty.zamknij(this);
+        super.onDestroy();
+    }
+
     private SharedPreferences p() {
         return Gra.ustawieniaAplikacji(this);
     }
@@ -47,35 +68,61 @@ public final class SettingsActivity extends Baza {
     }
 
     private void zbuduj() {
-        ScrollView sv = new ScrollView(this);
+        final boolean bezCh = Gra.bezCheatow(this);
+        if (bezCh && karta == 4) karta = 0;
+        final ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        kor.addView(Ui.naglowek(this, t("settings"), null));
+        kor.addView(karta == 4 ? Ui.naglowekGry(this, t("settings"), null) : Ui.naglowek(this, t("settings"), null));   // cheaty dotycza wybranej gry
 
         // zakladki
-        HorizontalScrollView hs = new HorizontalScrollView(this);
+        final HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout zak = new LinearLayout(this);
+        final LinearLayout zak = new LinearLayout(this);
         zak.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 10));
-        String[] nazwy = {t("appearance"), t("language"), t("updates") + (Aktualizacje.czeka(this) ? "  ●" : ""), t("about")};
-        for (int i = 0; i < nazwy.length; i++) {
+        String[] nazwy = {t("appearance"), t("language"), t("updates") + (Aktualizacje.czeka(this) ? "  ●" : ""), t("about"), t("cheats")};
+        for (final int i : KOLEJNOSC) {
+            if (bezCh && i == 4) continue;
             final int nr = i;
             boolean w = i == karta;
-            TextView z = Ui.tekst(this, nazwy[i], 13.5f, w ? Ui.NA_AKCENCIE : Ui.SZARY, w);
+            final TextView z = Ui.tekst(this, nazwy[i], 13.5f, w ? Ui.NA_AKCENCIE : Ui.SZARY, w);
             z.setPadding(Ui.dp(this, 14), Ui.dp(this, 7), Ui.dp(this, 14), Ui.dp(this, 7));
             z.setBackground(Ui.klikalny(this, Ui.ksztalt(this, w ? Ui.AKCENT : Ui.KARTA, 18, w ? Ui.AKCENT : Ui.OBRYS, 1), 18));
             z.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (nr == karta) return;
                     karta = nr;
-                    zbuduj();
+                    if (!wolny(SettingsActivity.this)) {
+                        zbuduj();
+                        return;
+                    }
+                    // slaby sprzet: najpierw zaznaczenie, tresc (np. 32 jezyki) klatke pozniej
+                    for (int j = 0; j < zak.getChildCount(); j++) {
+                        TextView x = (TextView) zak.getChildAt(j);
+                        boolean ten = x == v;
+                        x.setTextColor(ten ? Ui.NA_AKCENCIE : Ui.SZARY);
+                        x.setBackground(Ui.ksztalt(SettingsActivity.this, ten ? Ui.AKCENT : Ui.KARTA, 18, ten ? Ui.AKCENT : Ui.OBRYS, 1));
+                    }
+                    sv.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (karta == nr && !isFinishing()) zbuduj();
+                        }
+                    }, 34);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMarginEnd(Ui.dp(this, 8));
             zak.addView(z, lp);
+            if (w) hs.post(new Runnable() {      // wybrana zakladka ma byc widoczna (waski ekran)
+                @Override
+                public void run() {
+                    hs.scrollTo(Math.max(0, z.getLeft() + z.getWidth() / 2 - hs.getWidth() / 2), 0);
+                }
+            });
         }
         hs.addView(zak);
         kor.addView(hs);
@@ -87,6 +134,7 @@ public final class SettingsActivity extends Baza {
         if (karta == 0) wyglad(l);
         else if (karta == 1) jezyki(l);
         else if (karta == 2) aktualizacje(l);
+        else if (karta == 4) Cheaty.zbuduj(this, l);
         else oAplikacji(l);
         setContentView(sv);
     }
@@ -178,6 +226,16 @@ public final class SettingsActivity extends Baza {
             @Override
             public void onClick(View v) {
                 p().edit().putBoolean("wszystkie_bity", !wszystkie).apply();
+                zbuduj();
+            }
+        }));
+        final boolean bezCh = Gra.bezCheatow(this);
+        l.addView(Ui.opcjaWl(this, t("ch_hide"), t("ch_hide_d"), bezCh, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {      // zgoda tez znika: po wlaczeniu z powrotem okno "Wlaczyc cheaty?" zapyta od nowa
+                p().edit().putBoolean("bez_cheatow", !bezCh).putBoolean("cheaty_zgoda", false).apply();
+                Ui.wersja++;
+                Baza.zapomnijZrzuty();
                 zbuduj();
             }
         }));
@@ -317,7 +375,7 @@ public final class SettingsActivity extends Baza {
         kol.setPaddingRelative(Ui.dp(this, 14), 0, 0, 0);
         kol.addView(Ui.tekst(this, "Cars Client " + Aktualizacje.wersjaAplikacji(this), 17, Ui.BIALY, true));
         kol.addView(Ui.tekst(this, t("developer") + ": YTCrystalMC", 13.5f, Ui.SZARY, false));
-        kol.addView(Ui.tekst(this, "Cars: Fast as Lightning 1.3.4d, 1.3.0v, 1.1.0g", 12, Ui.CIEMNOSZARY, false));
+        kol.addView(Ui.tekst(this, "Cars: Fast as Lightning 1.3.4d, 1.3.0v, 1.2.2b, 1.1.0g, 1.0.1g", 12, Ui.CIEMNOSZARY, false));
         k.addView(kol);
         // menu debug: 20 stukniec w "YTCrystalMC"
         k.setOnClickListener(new View.OnClickListener() {

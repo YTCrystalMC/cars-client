@@ -25,6 +25,16 @@ public final class Awaria extends Application {
     /** Otwarte okno awarii (zeby nie pokazac dwoch naraz); kazda NOWA awaria pokazuje sie od nowa. */
     private static AlertDialog otwarte;
     private static Activity otwarteW;
+    private static String ostTekst;
+    private static Runnable ostRaport, ostIgnoruj;
+
+    /** Po obrocie ekranu: okno otwarte jeszcze w poziomie zostawalo szersze niz ekran w pionie (przyciski poza ekranem) - otwieramy je od nowa. */
+    static void poObrocie(Activity a) {
+        if (!widoczne() || otwarteW != a || a.isFinishing()) return;
+        AlertDialog stare = otwarte;
+        okno(a, ostTekst, ostRaport, ostIgnoruj);
+        stare.dismiss();
+    }
 
     @Override
     public void onCreate() {
@@ -131,6 +141,9 @@ public final class Awaria extends Application {
     private static void okno(Activity a, String tekst, final Runnable raport, final Runnable ignoruj) {
         String j = Gra.jezyk;
         otwarteW = a;
+        ostTekst = tekst;
+        ostRaport = raport;
+        ostIgnoruj = ignoruj;
         otwarte = new AlertDialog.Builder(a, Ui.dialog())
                 .setTitle("⚠  " + Teksty.t(j, "report"))
                 .setMessage(tekst)

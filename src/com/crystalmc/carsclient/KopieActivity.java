@@ -28,10 +28,9 @@ import java.util.Locale;
 /**
  * Kopie zapasowe (LATKA 10b):
  * - "Moje kopie" - w Cars Client (files/kopie/*.zip), zostaja nawet po odinstalowaniu gry,
- * - "Automatyczne kopie" - w grze (files/cfal_kopie), robione przed kazdym importem/zastapieniem.
  * Foldery: podkatalogi files/kopie/f_* (nazwa uzytkownika w pliku folder.name); widok folderu = ten sam ekran z extra "folder".
- * Automatyczne kopie: na glownej liscie folder dla kazdej zainstalowanej gry (ikona wersji, "Cars 1.3.4d"), w srodku jej
- * kopie (gra trzyma 5 ostatnich) - ten sam ekran z extra "auto" = pakiet gry; wszystkie wywolania ida wtedy do tej gry.
+ * Automatyczne kopie (od 27.12): folder kazdej gry (extra "gra"), w nim stale kategorie (Kategorie, extra "kategoria"); kopie "Przed importem"
+ * leza w grze (files/cfal_kopie), pozostale w files/kopie/a_*.
  * Zastapienie obecnej gry kopia - ostrzezenie w 2 krokach (drugi przycisk aktywny po 3 s).
  */
 public final class KopieActivity extends Baza {
@@ -48,15 +47,14 @@ public final class KopieActivity extends Baza {
     static final String KATALOG = "kopie";
     private static final int ZAPISZ_ZIP = 1;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private String[] autoNazwy = null;     // automatyczne kopie z gry (null = jeszcze nie wczytane / brak gry)
-    private long[] autoRozmiary = null;
-    private boolean autoBlad = false;
     private byte[] doZapisu;
-    private File folder = null;            // otwarty folder albo null = glowna lista
-    private String autoPakiet = null;      // otwarty folder automatycznych kopii gry (pakiet) albo null
-    private int autoWersja = 0;            // wersja dostawcy tej gry (z odpowiedzi "kopie")
-    private final java.util.HashMap<String, Integer> autoLiczby = new java.util.HashMap<>();   // glowna lista: pakiet -> liczba kopii
+    private File folder = null;            // otwarty folder "Moich kopii" (null = glowna lista)
+    private String gra = null;             // otwarty folder automatycznych kopii jednej gry (pakiet)
+    private String kategoria = null;       // otwarta kategoria w tym folderze
+    /** Kopie w grach: pakiet -> odpowiedz gry "kopie" (ok = false: nie da sie odczytac). */
+    private final java.util.LinkedHashMap<String, Bundle> wGrach = new java.util.LinkedHashMap<>();
     private ScrollView lista;
+
     /** Odczytane kopie: sciezka + data pliku (moje) albo pakiet + nazwa (automatyczne). */
     private static final java.util.concurrent.ConcurrentHashMap<String, KopiaInfo> OPISY = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -64,10 +62,10 @@ public final class KopieActivity extends Baza {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.motyw(this);
-        String a = getIntent().getStringExtra("auto");
-        if (a != null) {
-            if (Gra.P134.equals(a) || Gra.wersjaOsobna(a) != null) autoPakiet = a;
-            else finish();
+        gra = getIntent().getStringExtra("gra");
+        if (gra != null) {
+            kategoria = getIntent().getStringExtra("kategoria");
+            if (!Gra.P134.equals(gra) && Gra.wersjaOsobna(gra) == null || kategoria != null && !Kategorie.jest(kategoria)) finish();
         }
         String f = getIntent().getStringExtra("folder");
         if (f != null && f.startsWith("f_")) {
@@ -83,19 +81,14 @@ public final class KopieActivity extends Baza {
     protected void onResume() {
         super.onResume();
         Gra.wczytaj(this);
+        Kategorie.scal(this, katalog(this));
         zbuduj();
-        if (autoPakiet == null && folder == null) Lustro.popros(this);
-        if (autoPakiet != null) wczytajAutomatyczne();
-        else if (folder == null) wczytajLiczbyAuto();
+        if (gra == null && folder == null) Lustro.popros(this);
+        wczytajAutomatyczne();
         if (getIntent().getBooleanExtra("przenies", false)) {   // z ekranu Zapisy: od razu okno przeniesienia
             getIntent().removeExtra("przenies");
             if (pakietyAuto().size() >= 2) wybierzPrzeniesienie();
         }
-    }
-
-    /** Gra, z ktora rozmawia ten ekran: w folderze automatycznych kopii - jego gra, inaczej wybrana na Starcie. */
-    private String pakiet() {
-        return autoPakiet != null ? autoPakiet : Gra.PAKIET;
     }
 
 
@@ -156,7 +149,7 @@ public final class KopieActivity extends Baza {
 
     /** Gra, z ktorej pochodzi kopia (po wersji zapisanej w ZIP). */
     static String pakietDla(String wersja) {
-        return wersja != null && wersja.startsWith("1.1") ? Gra.P110 : wersja != null && wersja.startsWith("1.3.0") ? Gra.P130 : Gra.P134;
+        return wersja != null && wersja.startsWith("1.1") ? Gra.P110 : wersja != null && wersja.startsWith("1.3.0") ? Gra.P130 : wersja != null && wersja.startsWith("1.2.2") ? Gra.P122 : wersja != null && wersja.startsWith("1.0") ? Gra.P101 : Gra.P134;
     }
 
     interface WyborGry {
@@ -288,7 +281,7 @@ public final class KopieActivity extends Baza {
     }
 
     /** Przenosi kopie (ZIP + nazwa) do innego katalogu. */
-    private static void przenies(File zip, File cel) throws Exception {
+    static void przenies(File zip, File cel) throws Exception {
         File n = wolnaNazwa(cel, zip.getName().replace(".zip", ""));
         File nazwa = plikNazwy(zip);
         if (nazwa.exists() && !nazwa.renameTo(plikNazwy(n))) throw new Exception("rename name");
@@ -448,7 +441,7 @@ public final class KopieActivity extends Baza {
 
     // ------------------------------------------------------------------ informacje o zapisie
 
-    private static KopiaInfo opis(File f) {
+    static KopiaInfo opis(File f) {
         String k = f.getPath() + "|" + f.lastModified() + "|" + f.length();
         KopiaInfo w = OPISY.get(k);
         if (w == null) {
@@ -462,8 +455,8 @@ public final class KopieActivity extends Baza {
         return w;
     }
 
-    private String kluczAuto(String nazwa) {
-        return pakiet() + "|" + nazwa;
+    private static String kluczAuto(String pakiet, String nazwa) {
+        return pakiet + "|" + nazwa;
     }
 
     private String liczba(int n) {
@@ -515,8 +508,19 @@ public final class KopieActivity extends Baza {
             if (!szeroki && staty.getChildCount() > 0) {
                 staty.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 3));
                 kol.addView(staty, 1);
+                staty.measure(0, 0);
+                if (staty.getChildCount() > 1 && staty.getMeasuredWidth() > Ui.dp(this, szer - 178)) {      // np. 10-cyfrowe monety: diamenty w drugiej linii
+                    View ost = staty.getChildAt(staty.getChildCount() - 1);
+                    staty.removeView(ost);
+                    ((LinearLayout.LayoutParams) ost.getLayoutParams()).setMarginStart(0);
+                    LinearLayout druga = new LinearLayout(this);
+                    druga.setPadding(0, 0, 0, Ui.dp(this, 3));
+                    druga.addView(ost);
+                    kol.addView(druga, 2);
+                }
             }
         }
+        if (inf != null && inf.cheaty) kol.addView(Ui.znakCheatow(this));
         FrameLayout dotyk = new FrameLayout(this);
         TextView i = Ui.tekst(this, "i", 14, Ui.AKCENT, true);
         i.setGravity(android.view.Gravity.CENTER);
@@ -540,66 +544,20 @@ public final class KopieActivity extends Baza {
     }
 
     private void pokazInfo(String nazwa, String utworzono, KopiaInfo k) {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 4));
-        if (k.poziom > 0) {
-            LinearLayout z = new LinearLayout(this);
-            z.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            z.setPadding(0, 0, 0, Ui.dp(this, 10));
-            String[] s = {String.format(t("level"), liczba(k.poziom)), liczba(k.monety), liczba(k.diamenty)};
-            String[] znak = {"★", "$", "◆"};
-            int[] tlo = {Ui.POZIOM_TLO, Ui.MONETY_TLO, Ui.DIAMENTY_TLO}, kolor = {Ui.POZIOM_ZNAK, 0xFFFFFFFF, 0xFFFFFFFF};
-            for (int i = 0; i < s.length; i++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.setMarginEnd(Ui.dp(this, 14));
-                z.addView(Ui.stat(this, znak[i], tlo[i], kolor[i], s[i], 20, 14.5f), lp);
-            }
-            l.addView(z);
-        } else {
-            l.addView(Ui.tekst(this, t("inf_error"), 13, Ui.SZARY, false));
-        }
-        info(l, "inf_version", k.gra != null ? k.gra : k.oficjalna ? t("inf_official") : null);
-        info(l, "inf_date", utworzono);
-        if (k.wyscigi >= 0) {
-            info(l, "inf_races", liczba(k.wyscigi));
-            info(l, "inf_wins", liczba(k.wygrane) + (k.wyscigi > 0 ? " (" + Math.round(100.0 * k.wygrane / k.wyscigi) + "%)" : ""));
-        }
-        if (k.misje >= 0) info(l, "inf_missions", liczba(k.misje));
-        if (k.budynki >= 0) info(l, "inf_buildings", liczba(k.budynki));
-        info(l, "inf_nick", k.nick);
-        info(l, "inf_device", k.urzadzenie == null ? null : k.urzadzenie + (k.android != null ? " · Android " + k.android : ""));
-        info(l, "inf_size", (k.pliki >= 0 ? String.format(t("files_count"), k.pliki) + " · " : "") + rozmiar(k.rozmiar));
-        ScrollView s = new ScrollView(this);
-        s.setVerticalScrollBarEnabled(false);
-        s.addView(l);
-        new AlertDialog.Builder(this, Ui.dialog()).setTitle(nazwa).setView(s).setPositiveButton("OK", null).show();
-    }
-
-    private void info(LinearLayout l, String klucz, String wartosc) {
-        if (wartosc == null || wartosc.length() == 0) return;
-        LinearLayout w = new LinearLayout(this);
-        w.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-        w.addView(Ui.tekst(this, t(klucz), 14, Ui.SZARY, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView v = Ui.tekst(this, wartosc, 14, Ui.BIALY, true);
-        v.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f);
-        lp.setMarginStart(Ui.dp(this, 12));
-        w.addView(v, lp);
-        l.addView(w);
+        OknoImportu.info(this, nazwa, utworzono, k);
     }
 
     /** Info o automatycznej kopii - gdy jeszcze nieodczytana, pobiera ja z gry. */
-    private void infoAutomatycznej(final String nazwa, final String tytul) {
-        KopiaInfo k = OPISY.get(kluczAuto(nazwa));
+    private void infoAutomatycznej(final String pakiet, final String nazwa, final String tytul) {
+        KopiaInfo k = OPISY.get(kluczAuto(pakiet, nazwa));
         if (k != null) {
             pokazInfo(tytul, data(nazwa), k);
             return;
         }
-        if (!sprawdzGre()) return;
+        if (!sprawdzGre(pakiet)) return;
         Bundle dane = new Bundle();
         dane.putString("nazwa", nazwa);
-        wywolaj("kopia_pobierz", dane, 3, new Gra.Wynik() {
+        wywolaj(pakiet, "kopia_pobierz", dane, 3, new Gra.Wynik() {
             @Override
             public void gotowe(Bundle b) {
                 byte[] zip = b.getByteArray("zip");
@@ -608,7 +566,7 @@ public final class KopieActivity extends Baza {
                     return;
                 }
                 KopiaInfo n = KopiaInfo.odczytaj(zip);
-                OPISY.put(kluczAuto(nazwa), n);
+                OPISY.put(kluczAuto(pakiet, nazwa), n);
                 zbuduj();
                 pokazInfo(tytul, data(nazwa), n);
             }
@@ -616,10 +574,9 @@ public final class KopieActivity extends Baza {
     }
 
     /** Odczytuje w tle monety i wersje automatycznych kopii (zeby tez byly widoczne na liscie). */
-    private void opiszAutomatyczne() {
-        final String[] nazwy = autoNazwy;
-        if (nazwy == null || autoWersja < 3) return;
-        final String pakiet = pakiet();
+    private void opiszAutomatyczne(final String pakiet, Bundle k) {
+        final String[] nazwy = k.getStringArray("nazwy");
+        if (nazwy == null || k.getInt("wersja", 1) < 3) return;
         final android.content.Context c = getApplicationContext();
         new Thread(new Runnable() {
             @Override
@@ -685,10 +642,6 @@ public final class KopieActivity extends Baza {
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (autoPakiet != null) {
-            zbudujAuto(sv, kor, przewiniecie);
-            return;
-        }
         // Android 5-9: lustro "Moich kopii" w Documents/Cars Client (zostaje po odinstalowaniu Clienta)
         Lustro.synchronizuj(this, katalog(this), new Runnable() {
             @Override
@@ -696,9 +649,14 @@ public final class KopieActivity extends Baza {
                 if (!isFinishing()) zbuduj();
             }
         });
-        TextView wiecej = null;
+        if (gra != null) {
+            if (kategoria != null) zbudujKategorie(sv, kor, przewiniecie);
+            else zbudujGre(sv, kor, przewiniecie);
+            return;
+        }
+        android.widget.ImageView wiecej = null;
         if (folder != null) {
-            wiecej = Ui.okragly(this, "⋮", 22);
+            wiecej = Ui.okragly(this, R.drawable.ic_wiecej, 42, 22);
             wiecej.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -766,45 +724,30 @@ public final class KopieActivity extends Baza {
             brak.setPadding(Ui.dp(this, 4), Ui.dp(this, folder != null ? 8 : 0), Ui.dp(this, 4), Ui.dp(this, 12));
             l.addView(brak);
         }
-        for (final File f : moje) {
-            final String nazwa = nazwaUzytkownika(f);
-            final KopiaInfo inf = opis(f);
-            final String tytul = nazwa != null ? nazwa : data(f.getName());
-            String opis = (inf.wersjaGry() != null ? "Cars " + inf.wersjaGry() + " · " : "")
-                    + (nazwa != null ? data(f.getName()) + " · " : "")
-                    + (inf.pliki >= 0 ? String.format(t("files_count"), inf.pliki) + " · " : "⚠ ") + rozmiar(f.length());
-            l.addView(wierszKopii("💾", tytul, opis, inf, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    menuMojej(f, tytul, inf);
-                }
-            }, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    pokazInfo(tytul, data(f.getName()), inf);
-                }
-            }));
-        }
+        for (File f : moje) l.addView(wierszMojej(f, "💾"));
         if (folder != null) {
             pokaz(sv, przewiniecie);
             return;
         }
 
-        // ---- automatyczne kopie (w grach): folder dla kazdej gry
-        l.addView(naglowek(t("auto_backups"), t("auto_backups_desc")));
-        java.util.List<String> gry = pakietyAuto();
+        // ---- automatyczne kopie: folder kazdej gry, w nim kategorie
+        l.addView(naglowek(t("auto_backups").replaceAll("\\s*[(（].*$", ""), null));
+        java.util.List<String> gry = gryAuto();
         if (gry.isEmpty()) {
             TextView tx = Ui.tekst(this, "—", 14, Ui.CIEMNOSZARY, false);
             tx.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 12));
             l.addView(tx);
         }
         for (final String p : gry) {
-            Integer ile = autoLiczby.get(p);
-            String opis = ile == null ? t("working") : ile < 0 ? "—" : ile == 0 ? t("no_backups") : String.format(t("folder_count"), ile);
-            LinearLayout w = Ui.wiersz(this, "", nazwaGry(p), opis, new View.OnClickListener() {
+            int ile = 0;
+            for (String k : Kategorie.WSZYSTKIE) {
+                int n = ileW(k, p);
+                ile = ile < 0 || n < 0 ? -1 : ile + n;
+            }
+            LinearLayout w = Ui.wiersz(this, "", nazwaGry(p), ile < 0 ? t("working") : String.format(t("folder_count"), ile), new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    startActivity(new Intent(KopieActivity.this, KopieActivity.class).putExtra("auto", p));
+                    startActivity(new Intent(KopieActivity.this, KopieActivity.class).putExtra("gra", p));
                 }
             });
             w.removeViewAt(0);
@@ -812,11 +755,75 @@ public final class KopieActivity extends Baza {
             ik.setImageResource(ikonaGry(p));
             ik.setBackground(Ui.ksztalt(this, 0, 9, 0, 0));
             ik.setClipToOutline(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-            w.addView(ik, 0, lp);
+            w.addView(ik, 0, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
             l.addView(w);
         }
         pokaz(sv, przewiniecie);
+    }
+
+    /** Folder jednej gry: jej kategorie automatycznych kopii. */
+    private void zbudujGre(ScrollView sv, LinearLayout kor, int przewiniecie) {
+        kor.addView(Ui.pasek(this, nazwaGry(gra), true, null));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 16));
+        kor.addView(l);
+        l.addView(naglowek(t("auto_backups").replaceAll("\\s*[(（].*$", ""), null));
+        for (final String k : Kategorie.WSZYSTKIE) {
+            if (Kategorie.CHMURA.equals(k) && !Chmura.obsluguje(gra)) continue;
+            int n = ileW(k, gra);
+            String ile = n < 0 ? t("working") : String.format(t("folder_count"), n);
+            l.addView(Ui.wiersz(this, Kategorie.ikona(k), Kategorie.nazwa(k), Kategorie.wl(this, k, gra) ? ile : t("ka_wyl") + " · " + ile, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(KopieActivity.this, KopieActivity.class).putExtra("gra", gra).putExtra("kategoria", k));
+                }
+            }));
+        }
+        pokaz(sv, przewiniecie);
+    }
+
+    private View wierszMojej(final File f, String ikona) {
+        final String nazwa = kategoria != null ? null : nazwaUzytkownika(f);      // w kategorii tytulem jest data
+        final KopiaInfo inf = opis(f);
+        final String tytul = nazwa != null ? nazwa : data(f.getName());
+        String opis = (inf.wersjaGry() != null ? "Cars " + inf.wersjaGry() + " · " : "")
+                + (nazwa != null ? data(f.getName()) + " · " : "")
+                + (inf.pliki >= 0 ? String.format(t("files_count"), inf.pliki) + " · " : "⚠ ") + rozmiar(f.length());
+        return wierszKopii(ikona, tytul, opis, inf, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                menuMojej(f, tytul, inf);
+            }
+        }, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pokazInfo(tytul, data(f.getName()), inf);
+            }
+        });
+    }
+
+    /** Ile kopii tej gry jest w kategorii; -1 = jeszcze nie wiadomo (odpowiada gra). */
+    private int ileW(String k, String pakiet) {
+        if (!Kategorie.IMPORT.equals(k)) return Kategorie.lista(this, k, pakiet).size();
+        return Gra.stan(this, pakiet) == Gra.OK && !wGrach.containsKey(pakiet) ? -1 : nazwyW(pakiet).length;
+    }
+
+    /** Gry z folderem automatycznych kopii: zainstalowane oraz te, po ktorych zostaly kopie w Cars Client. */
+    private java.util.List<String> gryAuto() {
+        java.util.List<String> w = new java.util.ArrayList<>();
+        for (String p : Gra.naszePakiety()) {
+            int n = Gra.stan(this, p) == Gra.OK ? 1 : 0;
+            for (String k : Kategorie.WSZYSTKIE) if (n == 0) n = Kategorie.lista(this, k, p).size();
+            if (n > 0) w.add(p);
+        }
+        return w;
+    }
+
+    private String[] nazwyW(String pakiet) {
+        Bundle b = wGrach.get(pakiet);
+        String[] n = b == null ? null : b.getStringArray("nazwy");
+        return n == null ? new String[0] : n;
     }
 
     /** Nasze gry (z dostawca), ktorych automatyczne kopie mozna pokazac - od najnowszej wersji. */
@@ -900,18 +907,7 @@ public final class KopieActivity extends Baza {
                 return;
             }
         }
-        final String nazwaCelu = nazwaGry(cel);
-        new AlertDialog.Builder(this, Ui.dialog())
-                .setTitle(t("save_move"))
-                .setMessage(String.format(t("save_move_confirm"), nazwaGry(zrodlo), nazwaCelu))
-                .setPositiveButton("OK", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int i) {
-                        przeniesTeraz(zrodlo, cel, nazwaCelu);
-                    }
-                })
-                .setNegativeButton(t("cancel"), null)
-                .show();
+        przeniesTeraz(zrodlo, cel, nazwaGry(cel));
     }
 
     private void przeniesTeraz(final String zrodlo, final String cel, final String nazwaCelu) {
@@ -927,15 +923,19 @@ public final class KopieActivity extends Baza {
                                     Ui.bladZRaportem(KopieActivity.this, t("failed"), "move: empty save (" + b.getInt("pliki") + " files)");
                                     return;
                                 }
-                                Bundle dane = new Bundle();
+                                final Bundle dane = new Bundle();
                                 dane.putByteArray("zip", zip);
                                 dane.putString("powod", "before_restore");
-                                wywolaj(cel, "import", dane, 2, new Gra.Wynik() {
+                                coIDokad(t("save_move"), zip, null, cel, t("imp_btn"), new Runnable() {
                                     @Override
-                                    public void gotowe(Bundle b2) {
-                                        autoLiczby.remove(cel);
-                                        wczytajLiczbyAuto();
-                                        Ui.info(KopieActivity.this, String.format(t("save_move_done"), nazwaCelu));
+                                    public void run() {
+                                        wywolaj(cel, "import", dane, 2, new Gra.Wynik() {
+                                            @Override
+                                            public void gotowe(Bundle b2) {
+                                                wczytajAutomatyczne();
+                                                Ui.info(KopieActivity.this, String.format(t("save_move_done"), nazwaCelu));
+                                            }
+                                        });
                                     }
                                 });
                             }
@@ -956,59 +956,143 @@ public final class KopieActivity extends Baza {
         return n >= 0 ? Gra.IKONY_WERSJI[n] : R.drawable.w134;
     }
 
-    /** Glowna lista: ile automatycznych kopii ma kazda gra. */
-    private void wczytajLiczbyAuto() {
-        for (final String p : pakietyAuto()) {
-            Gra.wywolajAsync(this, p, "kopie", null, new Gra.Wynik() {
-                @Override
-                public void gotowe(Bundle b) {
-                    String[] n = b != null && b.getBoolean("ok") ? b.getStringArray("nazwy") : null;
-                    autoLiczby.put(p, b == null || !b.getBoolean("ok") ? -1 : n == null ? 0 : n.length);
-                    zbuduj();
-                }
-            });
-        }
-    }
-
-    /** Folder automatycznych kopii jednej gry. */
-    private void zbudujAuto(ScrollView sv, LinearLayout kor, int przewiniecie) {
-        kor.addView(Ui.pasek(this, nazwaGry(autoPakiet), true, null));
+    /** Jedna kategoria: przelacznik, liczba kopii, lista i "Wyczysc wszystko". */
+    private void zbudujKategorie(ScrollView sv, LinearLayout kor, int przewiniecie) {
+        final String k = kategoria;
+        kor.addView(Ui.pasek(this, Kategorie.ikona(k) + "  " + Kategorie.nazwa(k), true, null));
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 16));
         kor.addView(l);
-        l.addView(naglowek(t("auto_backups"), t("auto_backups_desc")));
-        if (autoNazwy == null) {
-            TextView tx = Ui.tekst(this, autoBlad ? "—" : t("working"), 14, Ui.CIEMNOSZARY, false);
-            tx.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 12));
-            l.addView(tx);
-        } else if (autoNazwy.length == 0) {
-            TextView tx = Ui.tekst(this, t("no_backups"), 14, Ui.CIEMNOSZARY, false);
-            tx.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 12));
-            l.addView(tx);
-        } else {
-            for (int i = 0; i < autoNazwy.length; i++) {
-                final String n = autoNazwy[i];
-                String powod = n.contains("before_import") ? t("auto_before_import")
-                        : n.contains("before_restore") ? t("auto_before_restore") : "";
-                final String tytul = data(n);
-                String opis = (powod.length() > 0 ? powod + " · " : "") + rozmiar(autoRozmiary != null && i < autoRozmiary.length ? autoRozmiary[i] : 0);
-                // nazwa po skopiowaniu do "Moich kopii": skad pochodzi + oryginalna data
-                final String nazwaKopii = (powod.length() > 0 ? powod + " · " : "") + tytul;
-                l.addView(wierszKopii("🕒", tytul, opis, OPISY.get(kluczAuto(n)), new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        menuAutomatycznej(n, tytul, nazwaKopii);
-                    }
-                }, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        infoAutomatycznej(n, tytul);
-                    }
-                }));
+        final boolean wl = Kategorie.wl(this, k, gra);
+        l.addView(Ui.opcjaWl(this, t("ka_wl"), wl ? Kategorie.opis(k) : t("ka_wyl"), wl, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Kategorie.ustawWl(KopieActivity.this, k, gra, !wl);
+                zbuduj();
             }
+        }));
+        if (!Kategorie.CHEATY.equals(k)) l.addView(Ui.opcja(this, t("ka_ile"), t("ka_ile_d"), licznik(k)));
+        final int ile = ileW(k, gra);
+        if (ile > 0) {
+            TextView u = Ui.przycisk(this, Ui.emoji("🗑", "❌") + "  " + t("ka_us"), false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    wyczysc(k, ile);
+                }
+            });
+            u.setTextColor(czerwony());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = android.view.Gravity.END;
+            lp.setMargins(0, Ui.dp(this, 2), 0, Ui.dp(this, 10));
+            l.addView(u, lp);
+        }
+        for (File f : Kategorie.lista(this, k, gra)) l.addView(wierszMojej(f, Kategorie.ikona(k)));
+        if (Kategorie.IMPORT.equals(k)) kopieGry(l, gra);
+        if (ile <= 0) {
+            TextView tx = Ui.tekst(this, t(ile < 0 ? "working" : "folder_empty"), 14, Ui.CIEMNOSZARY, false);
+            tx.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 12));
+            l.addView(tx);
         }
         pokaz(sv, przewiniecie);
+    }
+
+    private static int czerwony() {
+        return Ui.ciemny ? 0xFFFF6B6B : 0xFFD32F2F;
+    }
+
+    /** "−  5  +" (1-20). */
+    private View licznik(final String k) {
+        final LinearLayout w = new LinearLayout(this);
+        w.setGravity(android.view.Gravity.CENTER);
+        w.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        w.setTag("przelacznik");               // zegarek: zostaje z boku
+        final TextView n = Ui.tekst(this, String.valueOf(Kategorie.ile(this, k, gra)), 18, Ui.BIALY, true);
+        n.setGravity(android.view.Gravity.CENTER);
+        for (final int o : new int[]{-1, 1}) {
+            TextView b = Ui.przycisk(this, o < 0 ? "−" : "+", false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Kategorie.ustawIle(KopieActivity.this, k, gra, Kategorie.ile(KopieActivity.this, k, gra) + o);
+                    n.setText(String.valueOf(Kategorie.ile(KopieActivity.this, k, gra)));
+                }
+            });
+            b.setTextSize(19);
+            b.setPadding(0, 0, 0, 0);
+            if (o > 0) w.addView(n, new LinearLayout.LayoutParams(Ui.dp(this, 38), ViewGroup.LayoutParams.WRAP_CONTENT));
+            w.addView(b, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        }
+        return w;
+    }
+
+    private void wyczysc(final String k, int ile) {
+        AlertDialog d = new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle("⚠️  " + t("ka_us"))
+                .setMessage(String.format(t("ka_us_q"), nazwaGry(gra) + " · " + Kategorie.nazwa(k), ile))
+                .setPositiveButton(t("ka_us"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        wyczyscTeraz(k);
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(czerwony());
+    }
+
+    private void wyczyscTeraz(String k) {
+        if (!Kategorie.IMPORT.equals(k)) {
+            for (File f : Kategorie.lista(this, k, gra)) Kategorie.usun(f);
+            zbuduj();
+            return;
+        }
+        final String p = gra;
+        final String[] co = nazwyW(p);
+        final AlertDialog czekaj = Ui.czekaj(this, null);
+        final android.content.Context c = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                for (String n : co) {
+                    Bundle d = new Bundle();
+                    d.putString("nazwa", n);
+                    Gra.wywolaj(c, p, "kopia_usun", d);
+                }
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Ui.zamknijOkno(czekaj);
+                        if (!isFinishing()) wczytajAutomatyczne();
+                    }
+                });
+            }
+        }, "cfal-wyczysc").start();
+    }
+
+    /** Kopie "przed importem", ktore trzyma jedna gra. */
+    private void kopieGry(LinearLayout l, final String p) {
+        String[] nazwy = nazwyW(p);
+        long[] rozmiary = nazwy.length == 0 ? null : wGrach.get(p).getLongArray("rozmiary");
+        for (int i = 0; i < nazwy.length; i++) {
+            final String n = nazwy[i];
+            String powod = n.contains("before_import") ? t("auto_before_import")
+                    : n.contains("before_restore") ? t("auto_before_restore") : "";
+            final String tytul = data(n);
+            String opis = (powod.length() > 0 ? powod + " · " : "") + rozmiar(rozmiary != null && i < rozmiary.length ? rozmiary[i] : 0);
+            // nazwa po skopiowaniu do "Moich kopii": skad pochodzi + oryginalna data
+            final String nazwaKopii = (powod.length() > 0 ? powod + " · " : "") + tytul;
+            l.addView(wierszKopii(Kategorie.ikona(Kategorie.IMPORT), tytul, opis, OPISY.get(kluczAuto(p, n)), new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    menuAutomatycznej(p, n, tytul, nazwaKopii);
+                }
+            }, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    infoAutomatycznej(p, n, tytul);
+                }
+            }));
+        }
     }
 
     private void pokaz(final ScrollView sv, final int przewiniecie) {
@@ -1046,8 +1130,8 @@ public final class KopieActivity extends Baza {
 
     // ------------------------------------------------------------------ gra
 
-    private boolean sprawdzGre() {
-        int s = Gra.stan(this, pakiet());
+    private boolean sprawdzGre(String pakiet) {
+        int s = Gra.stan(this, pakiet);
         if (s == Gra.BRAK_GRY) {
             Ui.info(this, t("need_ours"));
             return false;
@@ -1060,11 +1144,8 @@ public final class KopieActivity extends Baza {
     }
 
     /** Wywolanie gry z oknem "Prosze czekac" i obsluga bledow (wymagana wersja dostawcy). */
-    private void wywolaj(final String metoda, Bundle dane, final int minWersja, final Gra.Wynik w) {
-        wywolaj(pakiet(), metoda, dane, minWersja, w);
-    }
-
     private void wywolaj(String pakiet, final String metoda, Bundle dane, final int minWersja, final Gra.Wynik w) {
+        if (("import".equals(metoda) || "przywroc".equals(metoda)) && ChmuraActivity.zajete(this, pakiet)) return;
         final AlertDialog czekaj = Ui.czekaj(this, null);
         Gra.wywolajAsync(this, pakiet, metoda, dane, new Gra.Wynik() {
             @Override
@@ -1089,34 +1170,22 @@ public final class KopieActivity extends Baza {
         });
     }
 
+    /** Pyta gry o ich kopie "przed importem" (glowna lista: tylko liczby; w kategorii takze co w nich jest). */
     private void wczytajAutomatyczne() {
-        if (autoPakiet == null) {   // glowna lista: tylko liczby kopii w folderach gier
-            wczytajLiczbyAuto();
-            return;
-        }
-        if (Gra.stan(this, autoPakiet) != Gra.OK) {
-            autoNazwy = null;
-            autoBlad = true;
-            zbuduj();
-            return;
-        }
-        Gra.wywolajAsync(this, autoPakiet, "kopie", null, new Gra.Wynik() {
-            @Override
-            public void gotowe(Bundle b) {
-                if (b != null && b.getBoolean("ok")) {
-                    autoWersja = b.getInt("wersja", 1);
-                    autoNazwy = b.getStringArray("nazwy");
-                    autoRozmiary = b.getLongArray("rozmiary");
-                    if (autoNazwy == null) autoNazwy = new String[0];
-                    autoBlad = false;
-                    opiszAutomatyczne();
-                } else {
-                    autoNazwy = null;
-                    autoBlad = true;
+        if (folder != null || kategoria != null && !Kategorie.IMPORT.equals(kategoria)) return;
+        for (final String p : pakietyAuto()) {
+            if (gra != null && !gra.equals(p)) continue;
+            Gra.wywolajAsync(this, p, "kopie", null, new Gra.Wynik() {
+                @Override
+                public void gotowe(Bundle b) {
+                    boolean ok = b != null && b.getBoolean("ok");
+                    wGrach.put(p, ok ? b : new Bundle());
+                    if (ok) Kategorie.zacznijOd(KopieActivity.this, Kategorie.IMPORT, p, nazwyW(p).length);
+                    if (ok && kategoria != null) opiszAutomatyczne(p, b);
+                    zbuduj();
                 }
-                zbuduj();
-            }
-        });
+            });
+        }
     }
 
     // ------------------------------------------------------------------ tworzenie kopii
@@ -1136,6 +1205,58 @@ public final class KopieActivity extends Baza {
             Ui.bladGry(this, s);
             return;
         }
+        if (!Chmura.wlaczona(this, zrodlo)) {
+            nazwij(zrodlo, 0);
+            return;
+        }
+        new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle(t("cl_select"))
+                .setItems(new String[]{"📱  " + t("cl_phone"), "☁️  " + t("cl_cloud")}, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int k) {
+                        nazwij(zrodlo, k == 0 ? Chmura.TELEFON : Chmura.CHMURA);
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .show();
+    }
+
+    /** Zapis do skopiowania: z chmura wlaczona gracz wybiera ktory (skad), bez niej po prostu eksport z gry (0). */
+    private void pobierzZapis(final String zrodlo, final int skad, final Gra.Wynik w) {
+        if (skad == 0) {
+            wywolaj(zrodlo, "eksport", null, 2, w);
+            return;
+        }
+        final AlertDialog czekaj = Ui.czekaj(this, null);
+        final android.content.Context c = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Bundle b = new Bundle();
+                Throwable blad = null;
+                try {
+                    b.putByteArray("zip", skad == Chmura.CHMURA ? Chmura.doKopii(c, zrodlo) : Chmura.zapisTelefonu(c, zrodlo));
+                } catch (Throwable e) {
+                    blad = e;
+                }
+                final Throwable e = blad;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Ui.zamknijOkno(czekaj);
+                        if (isFinishing()) return;
+                        if (e instanceof Dysk.Odlaczone) Ui.info(KopieActivity.this, t("cl_off") + "\n\n" + TekstyGoogle.rozlaczone(false));
+                        else if (e instanceof java.io.IOException) Ui.info(KopieActivity.this, t(Dysk.siec(c) ? "cl_offline" : "cl_nonet"));
+                        else if (e != null) Ui.bladZRaportem(KopieActivity.this, t("failed"), "backup source: " + DziennikChmury.blad(e));
+                        else if (b.getByteArray("zip") == null && skad == Chmura.CHMURA) Ui.info(KopieActivity.this, t("cl_empty"));
+                        else w.gotowe(b);
+                    }
+                });
+            }
+        }, "cfal-kopia").start();
+    }
+
+    private void nazwij(final String zrodlo, final int skad) {
         final EditText pole = pole(t("backup_name_hint"), "");
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(t("backup_create"))
@@ -1145,7 +1266,7 @@ public final class KopieActivity extends Baza {
                     @Override
                     public void onClick(DialogInterface d, int i) {
                         final String nazwa = pole.getText().toString();
-                        wywolaj(zrodlo, "eksport", null, 2, new Gra.Wynik() {
+                        pobierzZapis(zrodlo, skad, new Gra.Wynik() {
                             @Override
                             public void gotowe(Bundle b) {
                                 byte[] zip = b.getByteArray("zip");
@@ -1176,7 +1297,7 @@ public final class KopieActivity extends Baza {
     // ------------------------------------------------------------------ menu kopii
 
     private void menuMojej(final File f, final String opis, final KopiaInfo inf) {
-        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "📁  " + t("folder_move"), "📤  " + t("save_zip"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
+        String[] opcje = {"♻️  " + t("replace"), Ui.emoji("ℹ️", "📄") + "  " + t("info"), kategoria != null ? "💾  " + t("save_to_mine") : "📁  " + t("folder_move"), "📤  " + t("save_zip"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(opis)
                 .setItems(opcje, new DialogInterface.OnClickListener() {
@@ -1191,6 +1312,13 @@ public final class KopieActivity extends Baza {
                             });
                         } else if (k == 1) {
                             pokazInfo(opis, data(f.getName()), inf);
+                        } else if (k == 2 && kategoria != null) {
+                            try {
+                                zapiszMoja(katalog(KopieActivity.this), czytaj(f), Kategorie.nazwa(kategoria) + " · " + data(f.getName()).replace(".zip", ""));
+                                Ui.komunikat(KopieActivity.this, t("copied_to_mine"));
+                            } catch (Throwable e) {
+                                Ui.bladZRaportem(KopieActivity.this, t("failed"), "copy auto backup: " + e);
+                            }
                         } else if (k == 2) {
                             wybierzFolder(f);
                         } else if (k == 3) {
@@ -1223,8 +1351,17 @@ public final class KopieActivity extends Baza {
             Ui.bladGry(this, s);
             return;
         }
-        final String gdzie = opis + "  →  " + nazwaGry(cel);
-            zastap(gdzie, new Runnable() {
+        final byte[] kopia;
+        try {
+            kopia = czytaj(f);
+        } catch (Throwable e) {
+            Ui.bladZRaportem(this, t("failed"), "read backup: " + e);
+            return;
+        }
+            coIDokad(t("replace"), kopia, opis, cel, t("next"), new Runnable() {
+                @Override
+                public void run() {
+            krok2(new Runnable() {
                 @Override
                 public void run() {
                     final byte[] zip;
@@ -1250,44 +1387,61 @@ public final class KopieActivity extends Baza {
                     });
                 }
             });
+                }
+            });
+    }
+
+    /** Okno "co wczytujesz i dokad" (z obecnym zapisem tej gry). */
+    private void coIDokad(final String tytul, final byte[] zip, final String nazwa, final String cel, final String przycisk, final Runnable ok) {
+        final AlertDialog czekaj = Ui.czekaj(this, null);
+        Gra.wywolajAsync(this, cel, "eksport", null, new Gra.Wynik() {
+            @Override
+            public void gotowe(Bundle b) {
+                Ui.zamknijOkno(czekaj);
+                byte[] teraz = b != null && b.getBoolean("ok") ? b.getByteArray("zip") : null;
+                OknoImportu.pokaz(KopieActivity.this, tytul, KopiaInfo.odczytaj(zip), nazwa, cel,
+                        teraz == null ? null : KopiaInfo.odczytaj(teraz), przycisk, ok);
+            }
+        });
     }
 
     private String celZastapienia = null;   // gra, do ktorej wczytano moja kopie (dla "Graj")
 
-    private void menuAutomatycznej(final String nazwa, final String opis, final String nazwaKopii) {
-        String[] opcje = {"♻️  " + t("replace"), "ℹ️  " + t("info"), "💾  " + t("save_to_mine"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
+    private void menuAutomatycznej(final String pakiet, final String nazwa, final String opis, final String nazwaKopii) {
+        String[] opcje = {"♻️  " + t("replace"), Ui.emoji("ℹ️", "📄") + "  " + t("info"), "💾  " + t("save_to_mine"), Ui.emoji("🗑", "❌") + "  " + t("backup_delete")};
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(opis)
                 .setItems(opcje, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int k) {
                         if (k == 1) {
-                            infoAutomatycznej(nazwa, opis);
+                            infoAutomatycznej(pakiet, nazwa, opis);
                             return;
                         }
-                        if (!sprawdzGre()) return;
+                        if (!sprawdzGre(pakiet)) return;
                         final Bundle dane = new Bundle();
                         dane.putString("nazwa", nazwa);
                         if (k == 0) {
                             zastap(opis, new Runnable() {
                                 @Override
                                 public void run() {
-                                    wywolaj("przywroc", dane, 2, new Gra.Wynik() {
+                                    wywolaj(pakiet, "przywroc", dane, 2, new Gra.Wynik() {
                                         @Override
                                         public void gotowe(Bundle b) {
+                                            celZastapienia = pakiet;
                                             zastapiono(b.getInt("pliki"));
                                         }
                                     });
                                 }
                             });
                         } else if (k == 2) {
-                            wywolaj("kopia_pobierz", dane, 3, new Gra.Wynik() {
+                            wywolaj(pakiet, "kopia_pobierz", dane, 3, new Gra.Wynik() {
                                 @Override
                                 public void gotowe(Bundle b) {
                                     byte[] zip = b.getByteArray("zip");
                                     try {
                                         if (zip == null || Oficjalna.sprawdzZip(zip) < 0) throw new Exception("not a Cars save");
-                                        zapiszMoja(katalog(KopieActivity.this, pakiet()), zip, nazwaKopii);
+                                        zapiszMoja(katalog(KopieActivity.this), zip, nazwaKopii);
                                         zbuduj();
                                         Ui.komunikat(KopieActivity.this, t("copied_to_mine"));
                                     } catch (Throwable e) {
@@ -1299,7 +1453,7 @@ public final class KopieActivity extends Baza {
                             potwierdzUsuniecie(opis, new Runnable() {
                                 @Override
                                 public void run() {
-                                    wywolaj("kopia_usun", dane, 3, new Gra.Wynik() {
+                                    wywolaj(pakiet, "kopia_usun", dane, 3, new Gra.Wynik() {
                                         @Override
                                         public void gotowe(Bundle b) {
                                             Ui.komunikat(KopieActivity.this, t("backup_deleted"));
@@ -1381,10 +1535,9 @@ public final class KopieActivity extends Baza {
     }
 
     private void zastapiono(int pliki) {
-        final String gra = celZastapienia != null ? celZastapienia : pakiet();
+        final String gra = celZastapienia != null ? celZastapienia : Gra.PAKIET;
         celZastapienia = null;
-        if (autoPakiet != null) wczytajAutomatyczne();
-        else wczytajLiczbyAuto();
+        wczytajAutomatyczne();
         new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle("Cars Client")
                 .setMessage(String.format(t("replaced"), pliki))

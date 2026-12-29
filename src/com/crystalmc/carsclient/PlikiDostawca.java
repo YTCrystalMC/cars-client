@@ -11,7 +11,7 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Udostepnia plik raportu (.txt) aplikacji pocztowej jako zalacznik (tylko odczyt, tylko z cache/raport). */
+/** Udostepnia plik raportu (.txt albo .zip: raport + zapis gry) aplikacji pocztowej jako zalacznik (tylko odczyt, tylko z cache/raport). */
 public final class PlikiDostawca extends ContentProvider {
     static final String AUTORYTET = "com.crystalmc.carsclient.pliki";
     static final String KATALOG = "raport";
@@ -27,7 +27,7 @@ public final class PlikiDostawca extends ContentProvider {
 
     private File plik(Uri u) throws FileNotFoundException {
         String n = u.getLastPathSegment();
-        if (n == null || !n.matches("[A-Za-z0-9_.\\-]+\\.txt")) throw new FileNotFoundException(String.valueOf(u));
+        if (n == null || !n.matches("[A-Za-z0-9_.\\-]+\\.(txt|zip)")) throw new FileNotFoundException(String.valueOf(u));
         File f = new File(katalog(getContext()), n);
         if (!f.isFile()) throw new FileNotFoundException(n);
         return f;
@@ -64,7 +64,7 @@ public final class PlikiDostawca extends ContentProvider {
 
     @Override
     public String getType(Uri u) {
-        return "text/plain";
+        return String.valueOf(u.getLastPathSegment()).endsWith(".zip") ? "application/zip" : "text/plain";
     }
 
     @Override

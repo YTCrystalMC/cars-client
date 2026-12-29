@@ -21,8 +21,10 @@ final class Gra {
     static final String P134 = "com.gameloft.android.ANMP.GloftCAHM", P110 = "com.gameloft.android.ANMP.GloftC110";
     static final String W110 = "1.1.0g";
     static final String P130 = "com.gameloft.android.ANMP.GloftC130", W130 = "1.3.0v";
+    static final String P122 = "com.gameloft.android.ANMP.GloftC122", W122 = "1.2.2b";
+    static final String P101 = "com.gameloft.android.ANMP.GloftC101", W101 = "1.0.1g";
     /** Wersje YTCrystalMC z wlasnym pakietem (mozna je miec obok 1.3.4d). */
-    static final String[] OSOBNE_W = {W110, W130}, OSOBNE_P = {P110, P130};
+    static final String[] OSOBNE_W = {W101, W110, W122, W130}, OSOBNE_P = {P101, P110, P122, P130};
 
     /** Pakiet osobnej wersji (1.1.0g, 1.3.0v) albo null. */
     static String pakietOsobny(String wersja) {
@@ -38,7 +40,7 @@ final class Gra {
 
     /** Pakiety naszych gier (z dostawca), od najnowszej. */
     static String[] naszePakiety() {
-        return new String[]{P134, P130, P110};
+        return new String[]{P134, P130, P122, P110, P101};
     }
     /** Pakiet, na ktorym teraz pracuje aplikacja (zalezy od wersji wybranej na karcie Start) - ustawia go ustawPakiet(). */
     static volatile String PAKIET = P134;
@@ -54,10 +56,14 @@ final class Gra {
     static final int MOTYW_AUTO = 9;
     static int motywAuto = -1;       // motyw, ktory automat wybralby teraz; -1 = gra nie ma automatu
     static boolean motywAutoNoc = false;
+    static int motywyIle = 6;        // ile motywow zna gra (6 = starsze, bez topniejacego sniegu)
     static boolean motywy = false;   // gra ma w sobie motywy (mowi dostawca)
     static int grafika = 0;          // 19.12: 0 normalna, 1 wydajnosc (GameOptions.json gry)
+    static boolean auta = false, autaJest = false;   // 28.12: "Wszystkie auta w miescie" w trybie Wydajnosc
     static boolean grafikaJest = false;  // gra obsluguje tryb grafiki (mowi dostawca)
     static boolean ekranZegarka = true;  // gra zna tryb obrazu na zegarku (mowi dostawca); do odpowiedzi gry - tak
+    private static boolean znane = false;   // motyw i grafika tej gry sa znane (od gry albo zapamietane z poprzedniego razu)
+    private static int zmiany = 0;          // licznik zmian uzytkownika: odpowiedz gry sprzed zmiany nie moze jej cofnac
     static String jezyk = null;
     /** Wybor uzytkownika: "auto" = jezyk systemu (domyslnie) albo kod jezyka. */
     static String wyborJezyka = "auto";
@@ -99,6 +105,8 @@ final class Gra {
         motyw = 0;
         grafikaJest = false;
         grafika = 0;
+        auta = autaJest = false;
+        znane = false;
         dziala = false;
         wersjaDostawcy = 0;
         ostatnieBudzenie = 0;
@@ -111,7 +119,7 @@ final class Gra {
     }
 
     static String klucz(String nazwa, String pakiet) {
-        return P110.equals(pakiet) ? nazwa + "_110" : P130.equals(pakiet) ? nazwa + "_130" : nazwa;
+        return P110.equals(pakiet) ? nazwa + "_110" : P130.equals(pakiet) ? nazwa + "_130" : P122.equals(pakiet) ? nazwa + "_122" : P101.equals(pakiet) ? nazwa + "_101" : nazwa;
     }
 
     static boolean jest(Context c, String pakiet) {
@@ -143,7 +151,7 @@ final class Gra {
     }
 
     static boolean wydana(int nr) {
-        return nr == 0 || W110.equals(WERSJE[nr]) || W130.equals(WERSJE[nr]);
+        return nr == 0 || W110.equals(WERSJE[nr]) || W122.equals(WERSJE[nr]) || W130.equals(WERSJE[nr]) || W101.equals(WERSJE[nr]);
     }
 
     static void wczytaj(Context c) {
@@ -151,13 +159,62 @@ final class Gra {
         SharedPreferences p = prefs(c);
         tryb = p.getInt(klucz("tryb"), 0);
         wysokosc = p.getInt(klucz("wysokosc"), 0);
+        // motyw i grafika: od razu to, co gra powiedziala ostatnio (budzenie uspionej gry trwa kilka sekund); po aktualizacji gry pytamy od nowa
+        long gra = czasGry(c);
+        if (gra != 0 && p.getLong(klucz("zn_gra"), 0) == gra) {
+            motywy = p.getBoolean(klucz("zn_motywy"), false);
+            motyw = p.getInt(klucz("zn_motyw"), 0);
+            motywyIle = p.getInt(klucz("zn_motywy_ile"), 6);
+            motywAuto = p.getInt(klucz("zn_motyw_auto"), -1);
+            motywAutoNoc = p.getBoolean(klucz("zn_motyw_auto_noc"), false);
+            grafikaJest = p.getBoolean(klucz("zn_grafika_jest"), false);
+            grafika = p.getInt(klucz("zn_grafika"), 0);
+            ekranZegarka = p.getBoolean(klucz("zn_ekran_zegarka"), true);
+            autaJest = p.getBoolean(klucz("zn_auta_jest"), false);
+            auta = p.getBoolean(klucz("zn_auta"), false);
+            znane = true;
+        }
         // nowy klucz "jezyk_wybor" (stary "jezyk" zapisywal sie zawsze, takze bez wyboru uzytkownika)
         wyborJezyka = p.getString("jezyk_wybor", "auto");
         jezyk = "auto".equals(wyborJezyka) ? Teksty.domyslny() : wyborJezyka;
     }
 
+    /** Wlasna nazwa wersji (tylko na karcie Start i w jej liscie); "" = brak. */
+    static String nazwaWlasna(Context c, String wersja) {
+        return prefs(c).getString("nazwa_" + wersja, "");
+    }
+
+    static void zapiszNazwe(Context c, String wersja, String nazwa) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        if (nazwa.length() == 0) e.remove("nazwa_" + wersja);
+        else e.putString("nazwa_" + wersja, nazwa);
+        e.apply();
+    }
+
+    /** "Cars 1.3.4d" albo "Moja nazwa · 1.3.4d". */
+    static String podpis(Context c, String wersja, String numer) {
+        String n = nazwaWlasna(c, wersja);
+        return n.length() == 0 ? "Cars " + numer : android.text.BidiFormatter.getInstance(Teksty.rtl(jezyk)).unicodeWrap(n) + " · " + numer;
+    }
+
     static void zapiszLokalnie(Context c) {
-        prefs(c).edit().putInt(klucz("tryb"), tryb).putInt(klucz("wysokosc"), wysokosc).putString("jezyk_wybor", wyborJezyka).apply();
+        SharedPreferences.Editor e = prefs(c).edit().putInt(klucz("tryb"), tryb).putInt(klucz("wysokosc"), wysokosc).putString("jezyk_wybor", wyborJezyka);
+        if (znane) e.putLong(klucz("zn_gra"), czasGry(c))
+                .putBoolean(klucz("zn_motywy"), motywy).putInt(klucz("zn_motyw"), motyw).putInt(klucz("zn_motywy_ile"), motywyIle)
+                .putInt(klucz("zn_motyw_auto"), motywAuto).putBoolean(klucz("zn_motyw_auto_noc"), motywAutoNoc)
+                .putBoolean(klucz("zn_grafika_jest"), grafikaJest).putInt(klucz("zn_grafika"), grafika)
+                .putBoolean(klucz("zn_auta_jest"), autaJest).putBoolean(klucz("zn_auta"), auta)
+                .putBoolean(klucz("zn_ekran_zegarka"), ekranZegarka);
+        e.apply();
+    }
+
+    /** Kiedy zainstalowano / zaktualizowano gre (0 = nie ma jej). */
+    private static long czasGry(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(PAKIET, 0).lastUpdateTime;
+        } catch (Throwable e) {
+            return 0;
+        }
     }
 
     static boolean zainstalowana(Context c) {
@@ -228,11 +285,16 @@ final class Gra {
         return prefs(c).getBoolean("wszystkie_bity", false);
     }
 
-    /** 1.0.0h = 1.0.1g i 1.2.2b = 1.2.1b (wg wlasciciela Discorda CFAL, 14.12) - usuniete z listy. */
+    /** Ustawienie "Wylacz calkowicie cheaty" (25.12.2026): bez znaczka na Start i bez zakladki w Ustawieniach. */
+    static boolean bezCheatow(Context c) {
+        return prefs(c).getBoolean("bez_cheatow", false);
+    }
+
+    /** 1.0.0h = 1.0.1g i 1.2.1b = 1.2.2b (prawie to samo; od 22.12 portujemy 1.2.2b) - starsze z par usuniete z listy. */
     /** Wersje gry do wyboru na karcie Start (od najnowszej): nazwa, aktualizacja, ikona, zdjecie w tle karty. */
-    static final String[] WERSJE = {"1.3.4d", "1.3.0v", "1.2.1b", "1.1.0g", "1.0.1g"};
+    static final String[] WERSJE = {"1.3.4d", "1.3.0v", "1.2.2b", "1.1.0g", "1.0.1g"};
     static final String[] AKTUALIZACJE = {"Neon Racing Update", "Amazon Version", "ICE Update", "Christmas Update", "Initial Release"};
-    static final int[] IKONY_WERSJI = {R.drawable.w134, R.drawable.w130, R.drawable.w121, R.drawable.w110, R.drawable.w101};
+    static final int[] IKONY_WERSJI = {R.drawable.w134, R.drawable.w130, R.drawable.w122, R.drawable.w110, R.drawable.w101};
     static final int[] TLA_WERSJI = {R.drawable.tlo_tokio, R.drawable.tlo_tokio, R.drawable.tlo_lod, R.drawable.tlo_swieta,
             R.drawable.tlo_jasne};
 
@@ -310,7 +372,19 @@ final class Gra {
 
     /** Wywolanie dostawcy w podanej grze; stan "biezacej" gry (wersja dostawcy, czy dziala) tylko dla PAKIET. */
     static Bundle wywolaj(Context c, String pakiet, String metoda, Bundle dane) {
+        // gramy zapisem z chmury: import, kopie i cheaty nie moga go po cichu podmienic
+        if (("import".equals(metoda) || "przywroc".equals(metoda)) && Chmura.aktywna(c, pakiet) && (dane == null || !dane.getBoolean("chmura"))) {
+            ostatniBlad = Teksty.t(jezyk, "cl_locked");
+            Bundle z = new Bundle();
+            z.putBoolean("ok", false);
+            z.putString("blad", ostatniBlad);
+            return z;
+        }
+        boolean wgrywa = ("import".equals(metoda) || "przywroc".equals(metoda)) && dane != null && !dane.getBoolean("chmura");
+        if (wgrywa && !Kategorie.wl(c, Kategorie.IMPORT, pakiet)) dane.putBoolean("bez_kopii", true);
+        KopiaInfo skad = null;
         if ("import".equals(metoda) && dane != null && dane.getByteArray("zip") != null) {   // kopia z innej wersji gry
+            skad = KopiaInfo.odczytaj(dane.getByteArray("zip"));
             dane.putByteArray("zip", Oficjalna.kluczDla(dane.getByteArray("zip"), pakiet));
             if ("1.3.0v".equals(wersjaOsobna(pakiet)))   // zapis z 1.3.4d -> format 1.3.0
                 dane.putByteArray("zip", ZapisDla130.popraw(dane.getByteArray("zip")));
@@ -325,7 +399,10 @@ final class Gra {
                 wersjaDostawcy = b.getInt("wersja", 1);
                 dziala = b.getBoolean("dziala", false);
             }
+            if (wgrywa && b.getBoolean("ok")) Kategorie.przytnijGre(c, pakiet);
             if (!b.getBoolean("ok")) ostatniBlad = b.getString("blad", "?");
+            else if (skad != null) Pochodzenie.zapamietaj(c, skad);
+            else if ("eksport".equals(metoda) && b.getByteArray("zip") != null) b.putByteArray("zip", Pochodzenie.dopisz(c, b.getByteArray("zip")));
             return b;
         } catch (Throwable t) {
             ostatniBlad = String.valueOf(t);
@@ -387,6 +464,31 @@ final class Gra {
         }
     }
 
+    /** Ustawienia z odpowiedzi gry ("odczytaj"). */
+    private static void przyjmij(Bundle b) {
+        tryb = b.getInt("tryb", tryb);
+        wysokosc = b.getInt("wysokosc", wysokosc);
+        motywy = b.getBoolean("motywy", false);
+        motyw = b.getInt("motyw", 0);
+        motywyIle = b.getInt("motywy_ile", 6);
+        motywAuto = b.getInt("motyw_auto", -1);
+        motywAutoNoc = b.getBoolean("motyw_auto_noc", false);
+        grafikaJest = b.containsKey("grafika");
+        grafika = b.getInt("grafika", 0);
+        autaJest = b.containsKey("auta");
+        auta = b.getInt("auta", 0) == 1;
+        ekranZegarka = b.getBoolean("ekran_zegarka", false);
+        znane = true;
+    }
+
+    /** To samo co synchronizuj, ale od razu w watku w tle (raport bledu zaraz po zmianie wersji nie znal motywu). */
+    static void odswiez(Context c) {
+        if (stan(c) != OK) return;
+        String pakiet = PAKIET;
+        Bundle b = wywolaj(c, "odczytaj", null);
+        if (b != null && b.getBoolean("ok") && pakiet.equals(PAKIET)) przyjmij(b);
+    }
+
     /** Pobiera aktualne ustawienia z gry, zeby aplikacja pokazywala prawde. */
     static void synchronizuj(final Activity a, final Runnable potem) {
         if (stan(a) != OK) {
@@ -394,20 +496,22 @@ final class Gra {
             return;
         }
         final String pakiet = PAKIET;
+        final int zm0 = zmiany;
         wywolajAsync(a, "odczytaj", null, new Wynik() {
             @Override
             public void gotowe(Bundle b) {
                 if (!pakiet.equals(PAKIET)) return;   // w miedzyczasie wybrano inna wersje gry
                 if (b != null && b.getBoolean("ok")) {
-                    tryb = b.getInt("tryb", tryb);
-                    wysokosc = b.getInt("wysokosc", wysokosc);
-                    motywy = b.getBoolean("motywy", false);
-                    motyw = b.getInt("motyw", 0);
-                    motywAuto = b.getInt("motyw_auto", -1);
-                    motywAutoNoc = b.getBoolean("motyw_auto_noc", false);
-                    grafikaJest = b.containsKey("grafika");
-                    grafika = b.getInt("grafika", 0);
-                    ekranZegarka = b.getBoolean("ekran_zegarka", false);
+                    boolean zmienione = zmiany != zm0, bylMotyw = motywy, bylaGrafika = grafikaJest, byleAuta = autaJest, au = auta;
+                    int t = tryb, w = wysokosc, m = motyw, g = grafika;
+                    przyjmij(b);
+                    if (zmienione) {   // uzytkownik wybral cos, zanim gra odpowiedziala
+                        tryb = t;
+                        wysokosc = w;
+                        if (bylMotyw) motyw = m;
+                        if (bylaGrafika) grafika = g;
+                        if (byleAuta) auta = au;
+                    }
                     zapiszLokalnie(a);
                 }
                 if (potem != null) potem.run();
@@ -420,6 +524,7 @@ final class Gra {
      * Komunikat dla uzytkownika pokazuje sama.
      */
     static void wyslij(final Activity a, final String dopisek) {
+        zmiany++;
         zapiszLokalnie(a);
         final int s = stan(a);
         if (s != OK) {
@@ -431,6 +536,7 @@ final class Gra {
         d.putInt("wysokosc", wysokosc);
         if (motywy) d.putInt("motyw", motyw);
         if (grafikaJest) d.putInt("grafika", grafika);
+        if (autaJest) d.putInt("auta", auta ? 1 : 0);
         wywolajAsync(a, "zapisz", d, new Wynik() {
             @Override
             public void gotowe(Bundle b) {
@@ -471,9 +577,14 @@ final class Gra {
         d.putInt("wysokosc", wysokosc);
         if (motywy) d.putInt("motyw", motyw);
         if (grafikaJest) d.putInt("grafika", grafika);
+        if (autaJest) d.putInt("auta", auta ? 1 : 0);
         final Runnable start = new Runnable() {
             @Override
             public void run() {
+                if (Chmura.tryb(a, PAKIET) != Chmura.TELEFON) {      // najpierw synchronizacja / wybor zapisu, potem gra
+                    a.startActivity(ChmuraStartActivity.intent(a, PAKIET, false));
+                    return;
+                }
                 Intent i = a.getPackageManager().getLaunchIntentForPackage(PAKIET);
                 if (i == null) return;
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -481,6 +592,7 @@ final class Gra {
                 i.putExtra("cfal_wysokosc", wysokosc);
                 if (motywy) i.putExtra("cfal_motyw", motyw);
                 if (grafikaJest) i.putExtra("cfal_grafika", grafika);
+                if (autaJest) i.putExtra("cfal_auta", auta ? 1 : 0);
                 try {
                     a.startActivity(i);
                 } catch (Throwable ignored) {

@@ -6,7 +6,7 @@
 
 **Launcher, updater and save manager for the fan-patched *Cars: Fast as Lightning* on modern Android**
 
-[![Version](https://img.shields.io/badge/version-1.2-E53935?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/version-1.3-E53935?style=for-the-badge)](../../releases)
 [![Android](https://img.shields.io/badge/Android-5.0%20–%2017-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
 [![32 & 64-bit](https://img.shields.io/badge/32%20%26%2064--bit-supported-8E24AA?style=for-the-badge)](#requirements)
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-supported-4285F4?style=for-the-badge&logo=wearos&logoColor=white)](#wear-os)
@@ -17,9 +17,39 @@ Made by **YTCrystalMC**
 
 [**Download**](../../releases/latest) · [Website](https://ytcrystalmc.github.io/cars-client/) · [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=cars-client) · [Features](#features) · [About](#about-the-project) · [Updates](#how-updates-work) · [Report a bug](#reporting-bugs)
 
+<img src="screenshots/1_start.png" alt="Cars Client start screen" width="760">
+
 </div>
 
 ---
+
+## New in 1.3
+
+- 🚗 Two more game versions: **1.2.2b** (the ICE update) and **1.0.1g** (the very first release)
+- ☁️ **Cloud save** for Cars 1.3.4d through your own Google Drive
+- ⚡ "Performance" mode rebuilt from scratch, in every game version
+- 🎮 Optional cheats, new town themes, sorted backups and many fixes
+
+[Full list of changes](../../releases/latest)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Versions](screenshots/2_versions.png) | ![Display](screenshots/3_display.png) |
+| ![Saves](screenshots/4_saves.png) | ![Appearance](screenshots/5_appearance.png) |
+
+## Game versions
+
+| Version | What it is |
+|---|---|
+| **1.3.4d** | The newest one, with cloud save |
+| **1.3.0v** | The Amazon version |
+| **1.2.2b** | The ICE update |
+| **1.1.0g** | An early version with a winter town |
+| **1.0.1g** | The very first release |
+
+Each one is a separate game with its own save, in 32-bit and 64-bit.
 
 ## Features
 
@@ -29,8 +59,10 @@ Made by **YTCrystalMC**
 | 📦 **Versions** | Install and update game versions, 32-bit and 64-bit, with a progress bar right in the window |
 | 🔄 **Updates** | The app checks for a new version on start; installed games show an **UPDATE** button with the list of changes – install it or skip that version |
 | ⚙️ **Installation** | Default Android installer, **Root**, **Shizuku** or *Install with options* (allow downgrade, grant all permissions) |
-| 🖥️ **Display** | Classic 16:9 or full screen, **town themes** (Christmas, Chinese New Year, snow, night, or *Automatic* by date and time), *Performance* graphics mode, experimental render resolution |
+| 🖥️ **Display** | Classic 16:9 or full screen, **town themes** (Christmas, Chinese New Year, snow, melting snow, night, neon, or *Automatic* by date and time), *Performance* graphics mode, experimental render resolution |
 | 💾 **Saves** | Backups (automatic and your own, in folders), backup before playing, ZIP export / import, move progress between game versions, copy the save from the original game (Root, Shizuku or a computer via ADB – no root needed), remove leftovers of the original game that block installing |
+| ☁️ **Cloud save** | One Cars 1.3.4d save on all your devices through your own Google Drive (off by default, sees only its own files) |
+| 🎮 **Cheats** | Optional: coins, gems, fuel, all cars and paint jobs – with a backup first |
 | ⌚ **Wear OS** | Works on smartwatches too – detects the watch and switches to a compact, round-screen layout; Cars 1.3.4d runs on the watch (other versions are marked *“Doesn't work on watch”* for now) |
 | 🎨 **Look** | System / light / dark / OLED theme, accent colours, 32 languages |
 | 🐞 **Reports** | Bug and crash reports straight from the app |
@@ -78,6 +110,10 @@ After that the app updates itself – no need to come back here.
 
 Every download is checked (SHA-256) before it is installed. Unfinished downloads continue where they stopped.
 The update check can be turned off in **Settings → Updates**, where you can also choose the default installation method.
+
+## Privacy
+
+No ads, no analytics, no tracking. Cloud save talks directly to your own Google Drive and is off until you turn it on. See the [privacy policy](PRIVACY.md).
 
 ## Reporting bugs
 

@@ -26,29 +26,8 @@ final class ZapisDla130 {
 
     static byte[] popraw(byte[] zip) {
         try {
-            LinkedHashMap<String, byte[]> p = new LinkedHashMap<>();
-            ZipInputStream we = new ZipInputStream(new ByteArrayInputStream(zip));
-            byte[] buf = new byte[16384];
-            for (ZipEntry e; (e = we.getNextEntry()) != null; ) {
-                ByteArrayOutputStream d = new ByteArrayOutputStream();
-                for (int n; (n = we.read(buf)) > 0; ) d.write(buf, 0, n);
-                p.put(e.getName(), d.toByteArray());
-            }
-            we.close();
-
-            List<byte[]> klucze = new ArrayList<>();
-            for (Map.Entry<String, byte[]> e : p.entrySet()) {
-                if (!nazwa(e.getKey()).equals("gameloft_sharing.json")) continue;
-                org.json.JSONObject o = new org.json.JSONObject(new String(e.getValue(), "UTF-8"));
-                for (Iterator<String> it = o.keys(); it.hasNext(); ) {
-                    String k = it.next();
-                    if (!k.endsWith("_GAIA_ENC_KEY_GLUID")) continue;
-                    try {
-                        klucze.add(Statystyki.klucz(o.getString(k)));
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }
+            LinkedHashMap<String, byte[]> p = rozpakuj(zip);
+            List<byte[]> klucze = klucze(p);
 
             boolean zmiana = false;
             for (Map.Entry<String, byte[]> e : p.entrySet()) {
@@ -74,26 +53,63 @@ final class ZapisDla130 {
                 }
             }
 
-            ByteArrayOutputStream bo = new ByteArrayOutputStream(zip.length + 1024);
-            ZipOutputStream wy = new ZipOutputStream(bo);
-            for (Map.Entry<String, byte[]> e : p.entrySet()) {
-                wy.putNextEntry(new ZipEntry(e.getKey()));
-                wy.write(e.getValue());
-                wy.closeEntry();
-            }
-            wy.close();
-            return bo.toByteArray();
+            return spakujZip(p);
         } catch (Throwable t) {
             return zip;
         }
     }
 
-    private static String nazwa(String n) {
+    // te cztery wspolne z Cheaty.java
+
+    static LinkedHashMap<String, byte[]> rozpakuj(byte[] zip) throws Exception {
+        LinkedHashMap<String, byte[]> p = new LinkedHashMap<>();
+        ZipInputStream we = new ZipInputStream(new ByteArrayInputStream(zip));
+        byte[] buf = new byte[16384];
+        for (ZipEntry e; (e = we.getNextEntry()) != null; ) {
+            ByteArrayOutputStream d = new ByteArrayOutputStream();
+            for (int n; (n = we.read(buf)) > 0; ) d.write(buf, 0, n);
+            p.put(e.getName(), d.toByteArray());
+        }
+        we.close();
+        return p;
+    }
+
+    static byte[] spakujZip(Map<String, byte[]> p) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream(256 * 1024);
+        ZipOutputStream wy = new ZipOutputStream(bo);
+        for (Map.Entry<String, byte[]> e : p.entrySet()) {
+            wy.putNextEntry(new ZipEntry(e.getKey()));
+            wy.write(e.getValue());
+            wy.closeEntry();
+        }
+        wy.close();
+        return bo.toByteArray();
+    }
+
+    /** Klucze zapisu z gameloft_sharing.json (bywaja dwa). */
+    static List<byte[]> klucze(Map<String, byte[]> p) throws Exception {
+        List<byte[]> klucze = new ArrayList<>();
+        for (Map.Entry<String, byte[]> e : p.entrySet()) {
+            if (!nazwa(e.getKey()).equals("gameloft_sharing.json")) continue;
+            org.json.JSONObject o = new org.json.JSONObject(new String(e.getValue(), "UTF-8"));
+            for (Iterator<String> it = o.keys(); it.hasNext(); ) {
+                String k = it.next();
+                if (!k.endsWith("_GAIA_ENC_KEY_GLUID")) continue;
+                try {
+                    klucze.add(Statystyki.klucz(o.getString(k)));
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return klucze;
+    }
+
+    static String nazwa(String n) {
         return n.substring(Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\')) + 1);
     }
 
     /** {dane, klucz} albo null. */
-    private static byte[][] odszyfruj(byte[] plik, List<byte[]> klucze) {
+    static byte[][] odszyfruj(byte[] plik, List<byte[]> klucze) {
         for (byte[] k : klucze) {
             try {
                 byte[] d = Statystyki.odszyfruj(plik, k);
@@ -105,7 +121,7 @@ final class ZapisDla130 {
     }
 
     /** Bajty za zaszyfrowana czescia (zwykle 01 00 00 00) - przepisujemy bez zmian. */
-    private static byte[] koniec(byte[] plik) {
+    static byte[] koniec(byte[] plik) {
         int o = 12 + Statystyki.le(plik, 8);
         return java.util.Arrays.copyOfRange(plik, o, plik.length);
     }
@@ -127,7 +143,7 @@ final class ZapisDla130 {
             byte[] w = java.util.Arrays.copyOf(d, e);
             w[0] = NOWY;
             poziomMcQueena(w);
-            return w;
+            return Odblokuj.tylkoZnane(w);
         }
         return null;
     }

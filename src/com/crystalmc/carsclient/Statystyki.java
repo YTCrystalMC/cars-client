@@ -20,6 +20,7 @@ import java.util.zip.Inflater;
 final class Statystyki {
     static int poziom = -1, monety = -1, diamenty = -1;
     static long czas = 0;
+    static boolean cheaty = false;      // zapis zmieniony cheatami
 
     private static SharedPreferences prefs(Context c) {
         return Gra.ustawieniaAplikacji(c);
@@ -31,6 +32,7 @@ final class Statystyki {
         monety = p.getInt(Gra.klucz("stat_monety"), -1);
         diamenty = p.getInt(Gra.klucz("stat_diamenty"), -1);
         czas = p.getLong(Gra.klucz("stat_czas"), 0);
+        cheaty = p.getBoolean(Gra.klucz("stat_cheaty"), false);
     }
 
     static boolean sa() {
@@ -58,8 +60,13 @@ final class Statystyki {
                         byte[] u = b.getByteArray("udsf");
                         String k = b.getString("klucz");
                         int[] w = null;
+                        boolean ch = false;
                         try {
-                            if (u != null && k != null) w = odczytaj(u, k);
+                            if (u != null && k != null) {
+                                byte[] d = odszyfruj(u, klucz(k));
+                                w = liczby(d);
+                                ch = Odblokuj.oznaczony(d);
+                            }
                         } catch (Throwable ignored) {
                         }
                         if (w == null && b.containsKey("latka") && poziom > 0) {
@@ -69,13 +76,14 @@ final class Statystyki {
                             zmiana = true;
                         }
                         if (w != null) {
-                            if ((w[0] != poziom || w[1] != monety || w[2] != diamenty)) {
+                            if (w[0] != poziom || w[1] != monety || w[2] != diamenty || ch != cheaty) {
+                                cheaty = ch;
                                 poziom = w[0];
                                 monety = w[1];
                                 diamenty = w[2];
                                 czas = System.currentTimeMillis();
                                 prefs(c).edit().putInt(Gra.klucz("stat_poziom"), poziom).putInt(Gra.klucz("stat_monety"), monety)
-                                        .putInt(Gra.klucz("stat_diamenty"), diamenty).putLong(Gra.klucz("stat_czas"), czas).apply();
+                                        .putInt(Gra.klucz("stat_diamenty"), diamenty).putBoolean(Gra.klucz("stat_cheaty"), ch).putLong(Gra.klucz("stat_czas"), czas).apply();
                                 zmiana = true;
                             }
                         }
@@ -101,7 +109,7 @@ final class Statystyki {
             @Override
             public void run() {
                 boolean zmiana = false;
-                for (String p : new String[]{Gra.P134, Gra.P110, Gra.P130}) {
+                for (String p : new String[]{Gra.P134, Gra.P101, Gra.P110, Gra.P122, Gra.P130}) {
                     try {
                         long czas = c.getPackageManager().getPackageInfo(p, 0).lastUpdateTime;
                         if (czas == prefs(c).getLong(Gra.klucz("latka_czas", p), 0)) continue;
@@ -171,8 +179,21 @@ final class Statystyki {
     static int[] liczby(byte[] u) {
         if (u == null || u.length < 25) return null;
         int monety = le(u, 9), diamenty = le(u, 13), poziom = le(u, 21);
+        if (le(u, 0) <= 33) {     // 1.0.1g: liczby zapisane jako rotl(v, 5) ^ 0xBAADF00D
+            monety = Integer.rotateRight(monety ^ 0xBAADF00D, 5);
+            diamenty = Integer.rotateRight(diamenty ^ 0xBAADF00D, 5);
+            poziom = Integer.rotateRight(poziom ^ 0xBAADF00D, 5);
+        }
         if (poziom < 1 || poziom > 1000 || monety < 0 || diamenty < 0) return null;
         return new int[]{poziom, monety, diamenty};
+    }
+
+    /** Paliwo (udsf.sav u32@25; 1.0.1g zakodowane jak monety) albo -1. */
+    static int paliwo(byte[] u) {
+        if (u == null || u.length < 29) return -1;
+        int p = le(u, 25);
+        if (le(u, 0) <= 33) p = Integer.rotateRight(p ^ 0xBAADF00D, 5);
+        return p >= 0 && p < 1000000000 ? p : -1;
     }
 
     static int le(byte[] b, int o) {

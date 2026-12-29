@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <!-- 14.12: pobieranie gier (Cloudflare R2) i aktualizacji Clienta (GitHub) + instalacja pobranego APK -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- zapis w chmurze: wysylanie w tle dopiero, gdy jest internet (Android 14+ wymaga tego przy JobScheduler) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- zapis w chmurze: wysylanie czeka na internet takze po restarcie telefonu (ChmuraPraca, setPersisted) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.USE_CREDENTIALS" android:maxSdkVersion="22"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- tylko do odczytu ZIP podanego jako file:// (np. ZArchiver); od Androida 13 bez znaczenia -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
@@ -18,8 +23,11 @@
     <queries>
         <package android:name="com.gameloft.android.ANMP.GloftCAHM"/>
         <package android:name="com.gameloft.android.ANMP.GloftC110"/>
+        <package android:name="com.gameloft.android.ANMP.GloftC122"/>
+        <package android:name="com.gameloft.android.ANMP.GloftC101"/>
         <package android:name="com.gameloft.android.ANMP.GloftC130"/>
         <package android:name="moe.shizuku.privileged.api"/>
+        <package android:name="com.google.android.gms"/>
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>
@@ -30,7 +38,7 @@
         </intent>
     </queries>
     <application android:name=".Awaria" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true" android:hasFragileUserData="true" android:supportsRtl="true">
+        android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true" android:hasFragileUserData="true" android:supportsRtl="true" android:networkSecurityConfig="@xml/siec">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="user">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -44,6 +52,14 @@
         <activity android:name=".EkranActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
         <activity android:name=".DebugActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
         <activity android:name=".KopieActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <!-- 25.12: zapis w chmurze. Okno przed startem gry otwiera sama gra, znak "zeszla z ekranu" tez wysyla gra -->
+        <activity android:name=".ChmuraActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <activity android:name=".ChmuraStartActivity" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.crystalmc.carsclient.chmura" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="sensorLandscape"/>
+        <activity android:name=".ChmuraKopieActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:screenOrientation="behind"/>
+        <receiver android:name=".ChmuraOdbiornik" android:exported="true"/>
+        <!-- okienko "Select Save" w grze: odpowiada tylko aplikacjom z naszym podpisem (sprawdza w kodzie) -->
+        <provider android:name=".ChmuraDostawca" android:authorities="com.crystalmc.carsclient.chmura" android:exported="true"/>
+        <service android:name=".ChmuraPraca" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".UslugaPobierania" android:exported="false" android:foregroundServiceType="dataSync"/>
         <provider android:name=".PlikiDostawca" android:authorities="com.crystalmc.carsclient.pliki"
             android:exported="false" android:grantUriPermissions="true"/>

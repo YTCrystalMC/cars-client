@@ -63,7 +63,7 @@ public final class ZapisyActivity extends Baza {
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        kor.addView(Ui.naglowek(this, t("nav_saves"), null));
+        kor.addView(Ui.naglowekGry(this, t("nav_saves"), null));
 
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -82,7 +82,7 @@ public final class ZapisyActivity extends Baza {
         l.addView(Ui.wiersz(this, "📥", t("import"), t("import_desc"), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (!sprawdzGre()) return;
+                if (!sprawdzGre() || ChmuraActivity.zajete(ZapisyActivity.this, Gra.PAKIET)) return;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
@@ -102,7 +102,7 @@ public final class ZapisyActivity extends Baza {
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            if (!sprawdzGre()) return;
+                            if (!sprawdzGre() || ChmuraActivity.zajete(ZapisyActivity.this, Gra.PAKIET)) return;
                             try {
                                 potwierdzImport(czytaj(new FileInputStream(kopia)));
                             } catch (Throwable e) {
@@ -115,6 +115,12 @@ public final class ZapisyActivity extends Baza {
             @Override
             public void onClick(View v) {
                 startActivity(new Intent(ZapisyActivity.this, KopieActivity.class));
+            }
+        }));
+        if (Chmura.obsluguje(Gra.PAKIET) && Gra.stan(this) == Gra.OK) l.addView(Ui.wiersz(this, "☁️", t("cl_name"), t("cl_desc"), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(ZapisyActivity.this, ChmuraActivity.class));
             }
         }));
         int naszych = 0;
@@ -133,7 +139,7 @@ public final class ZapisyActivity extends Baza {
                 oficjalna();
             }
         }));
-        l.addView(Ui.wiersz(this, Ui.emoji("🧹", "🗑"), t("left_title"), t("left_desc"), new View.OnClickListener() {
+        l.addView(Ui.wiersz(this, Ui.emoji("🧹", "🚮"), t("left_title"), t("left_desc"), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Pozostalosci.start(ZapisyActivity.this, Pozostalosci.PYTAJ);
@@ -301,29 +307,36 @@ public final class ZapisyActivity extends Baza {
             Ui.info(this, t("not_cars_zip"));
             return;
         }
-        new AlertDialog.Builder(this, Ui.dialog())
-                .setTitle(t("import"))
-                .setMessage(t("import_confirm"))
-                .setPositiveButton("OK", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int i) {
-                        Bundle dane = new Bundle();
-                        dane.putByteArray("zip", zip);
-                        wywolaj("import", dane, new Gra.Wynik() {
+        // najpierw obecny zapis gry - w oknie widac, co wczytujemy i co zostanie zastapione
+        final AlertDialog czekaj = Ui.czekaj(this, null);
+        final String cel = Gra.PAKIET;
+        Gra.wywolajAsync(this, cel, "eksport", null, new Gra.Wynik() {
+            @Override
+            public void gotowe(Bundle b) {
+                Ui.zamknijOkno(czekaj);
+                byte[] teraz = b != null && b.getBoolean("ok") ? b.getByteArray("zip") : null;
+                OknoImportu.pokaz(ZapisyActivity.this, t("import"), KopiaInfo.odczytaj(zip), null, cel,
+                        teraz == null ? null : KopiaInfo.odczytaj(teraz), t("imp_btn"), new Runnable() {
                             @Override
-                            public void gotowe(Bundle b) {
-                                Ui.info(ZapisyActivity.this, String.format(t("imported"), b.getInt("pliki")));
+                            public void run() {
+                                Bundle dane = new Bundle();
+                                dane.putByteArray("zip", zip);
+                                wywolaj("import", dane, new Gra.Wynik() {
+                                    @Override
+                                    public void gotowe(Bundle b) {
+                                        Ui.info(ZapisyActivity.this, String.format(t("imported"), b.getInt("pliki")));
+                                    }
+                                });
                             }
                         });
-                    }
-                })
-                .setNegativeButton(t("cancel"), null)
-                .show();
+            }
+        });
     }
 
     // ---------------------------------------------------------------- oficjalna gra
 
     private void oficjalna() {
+        if (ChmuraActivity.zajete(this, Gra.PAKIET)) return;
         int s = Gra.stan(this);
         if (s != Gra.OFICJALNA) {
             Ui.info(this, t("no_official"));
@@ -450,6 +463,14 @@ public final class ZapisyActivity extends Baza {
                 }
                 if (s.startsWith("error")) {
                     String b = s.substring(5).trim();
+                    String znany = b.equals("encrypted") ? "backup_password" : b.equals(Oficjalna.BLAD_ANULOWANO) ? "backup_cancelled"
+                            : b.equals(Oficjalna.BLAD_BRAK_ZAPISU) ? (zatrzymanaBezpiecznie() ? "official_stopped" : "backup_no_save") : null;
+                    if (znany != null) { // okno zostaje, skrypt tez - wystarczy wpisac polecenie jeszcze raz
+                        Oficjalna.wyczyscStatusAdb(ZapisyActivity.this);
+                        stan.setText(t(znany));
+                        petla.postDelayed(this, 700);
+                        return;
+                    }
                     Ui.zamknijOkno(d);
                     Oficjalna.sprzatnijAdb(ZapisyActivity.this);
                     bladKopii(b, String.format(t("pc_error"), b), "ADB");
@@ -558,6 +579,14 @@ public final class ZapisyActivity extends Baza {
     }
 
     /** LATKA 10b: znane kody bledow kopii (szyfrowanie / anulowanie / brak zapisu) jako tekst w jezyku telefonu. */
+    private boolean zatrzymanaBezpiecznie() {
+        try {
+            return Oficjalna.zatrzymana(this);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private void bladKopii(String kod, String komunikat, String metoda) {
         if (kod.equals("encrypted")) Ui.info(this, t("backup_password"));
         else if (kod.equals(Oficjalna.BLAD_ANULOWANO)) Ui.info(this, t("backup_cancelled"));

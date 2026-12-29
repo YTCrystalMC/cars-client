@@ -51,6 +51,11 @@ final class Ui {
 
     /** Wczytuje ustawienia wygladu i liczy kolory. */
     static void zastosuj(Context c) {
+        zastosuj(c, false);
+    }
+
+    /** ciemno: element na ciemnym tle z gry (okno przed gra) - kolory ciemnego motywu; zaraz potem trzeba wrocic do zastosuj(c). */
+    static void zastosuj(Context c, boolean ciemno) {
         SharedPreferences p = prefs(c);
         int motyw = p.getInt("motyw", MOTYW_DOMYSLNY);   // 0 systemowy, 1 jasny, 2 ciemny, 3 OLED (czysta czern)
         int akcent = p.getInt("akcent", AKCENT_DOMYSLNY);        // indeks w AKCENTY
@@ -58,7 +63,7 @@ final class Ui {
         obrot = p.getBoolean("obrot", true);    // 19.12: obracanie domyslnie wlaczone
         boolean noc = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         oled = motyw == 3;
-        boolean ciem = motyw >= 2 || (motyw == 0 && noc);
+        boolean ciem = ciemno || motyw >= 2 || (motyw == 0 && noc);
         int a;
         if (akcent <= 0 || akcent >= AKCENTY.length) {
             a = ciem ? 0xFF43A047 : ZIELONY_JASNY;
@@ -235,19 +240,19 @@ final class Ui {
 
     static Drawable klikalny(Context c, Drawable tlo, float promien) {
         GradientDrawable maska = new GradientDrawable();
-        maska.setColor(Color.WHITE);
+        maska.setColor(0xFEFFFFFF);      // pelna biel: Android 5 uznaje maske za prostokat i podswietla cale pole z rogami
         maska.setCornerRadius(dp(c, promien));
         return new RippleDrawable(ColorStateList.valueOf(RIPPLE), tlo, maska);
     }
 
     /**
-     * Emotka z zapasem dla starych Androidow: Android 5 ma emotki tylko z Unicode 6 (np. brak 🛠 🗂 🗑 🧩 - pusty prostokat).
+     * Emotka z zapasem dla starych Androidow: Android 5 ma emotki tylko z Unicode 6 (np. brak 🛠 🗂 🗑 🧩 🖥 ℹ ⚙ - pusty prostokat).
      * Android 6+: system sprawdza, czy ma znak; starszy - od razu zapasowa (ze starszego zestawu).
      */
     static String emoji(String nowa, String zapasowa) {
         if (Build.VERSION.SDK_INT >= 23) {
             try {
-                if (new android.graphics.Paint().hasGlyph(nowa)) return nowa;
+                if (new android.graphics.Paint().hasGlyph(nowa.replace("\uFE0F", ""))) return nowa;
             } catch (Throwable ignored) {
             }
         }
@@ -316,8 +321,9 @@ final class Ui {
         p.setGravity(Gravity.CENTER_VERTICAL);
         p.setPaddingRelative(dp(a, 16), dp(a, 12), dp(a, 12), dp(a, 6));
         if (wstecz) {
-            TextView w = okragly(a, Teksty.rtl(Gra.jezyk) ? "→" : "←", 20);
-            w.setLayoutParams(new LinearLayout.LayoutParams(dp(a, 42), dp(a, 42)));
+            android.widget.ImageView w = okragly(a, R.drawable.ic_wstecz, 42, 22);
+            if (Teksty.rtl(Gra.jezyk)) w.setScaleX(-1);      // jezyk aplikacji, nie telefonu
+            w.setContentDescription("←");
             w.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -354,11 +360,164 @@ final class Ui {
         return p;
     }
 
-    static TextView okragly(Context c, String znak, float sp) {
-        TextView b = tekst(c, znak, sp, BIALY, false);
-        b.setGravity(Gravity.CENTER);
-        b.setBackground(klikalny(c, ksztalt(c, KARTA, 24, OBRYS, 1), 24));
-        b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
+    /** Naglowek ekranu, ktory dotyczy jednej gry: po prawej znaczek wybranej wersji (stukniecie rozwija liste). */
+    static LinearLayout naglowekGry(Activity a, String tytul, String dopisek) {
+        LinearLayout p = naglowek(a, tytul, null);
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        TextView d = tekst(a, dopisek == null || zegarek ? "" : dopisek, 12.5f, CIEMNOSZARY, false);
+        d.setPaddingRelative(dp(a, 10), dp(a, 3), dp(a, 10), 0);
+        d.setMaxLines(2);
+        d.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        p.addView(d, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        p.addView(znaczekGry(a));
+        return p;
+    }
+
+    /** "[ikona] Cars 1.3.4d" - ktorej wersji dotyczy ten ekran. */
+    static View znaczekGry(final Activity a) {
+        LinearLayout z = new LinearLayout(a);
+        z.setGravity(Gravity.CENTER_VERTICAL);
+        z.setPaddingRelative(dp(a, 6), dp(a, 5), dp(a, zegarek ? 6 : 12), dp(a, 5));
+        int nr = Gra.wybranaWersja(a);
+        android.widget.ImageView ik = new Obraz(a, 9);
+        ik.setImageResource(Gra.IKONY_WERSJI[nr]);
+        ik.setBackground(ksztalt(a, 0x00000000, 9, 0, 0));
+        ik.setClipToOutline(true);
+        z.addView(ik, new LinearLayout.LayoutParams(dp(a, 28), dp(a, 28)));
+        String n = "Cars " + Gra.WERSJE[nr];
+        if (!zegarek) {
+            TextView t = tekst(a, n, 14, BIALY, true);
+            t.setPaddingRelative(dp(a, 8), 0, 0, 0);
+            t.setSingleLine(true);
+            z.addView(t);
+        }
+        final TextView strz = tekst(a, "▼", 11, AKCENT, true);
+        strz.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(a, 18), dp(a, 18));   // margines, nie wciecie: obrot wokol srodka
+        sp.setMarginStart(dp(a, 6));
+        z.addView(strz, sp);
+        z.setContentDescription(n);
+        z.setBackground(klikalny(a, ksztalt(a, KARTA_WYB, 14, AKCENT, 1.5f), 14));
+        z.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                listaGier(a, v, strz);
+            }
+        });
+        return z;
+    }
+
+    /** Rozwijana lista zainstalowanych wersji pod znaczkiem - zmiana gry bez wychodzenia z ekranu. */
+    private static void listaGier(final Activity a, View przy, final View strzalka) {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
+        final android.widget.PopupWindow okno = new android.widget.PopupWindow(a);
+        int wyb = Gra.wybranaWersja(a);
+        for (int i = 0; i < Gra.WERSJE.length; i++) {
+            final String wersja = Gra.WERSJE[i];
+            String pakiet = Gra.pakietWersji(a, wersja);
+            if (pakiet == null) continue;       // tylko te, ktore sa w telefonie
+            final boolean ta = i == wyb;
+            LinearLayout w = new LinearLayout(a);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            w.setPadding(dp(a, 8), dp(a, 7), dp(a, 10), dp(a, 7));
+            w.setBackground(klikalny(a, ksztalt(a, ta ? KARTA_WYB : 0x00000000, 10, 0, 0), 10));
+            android.widget.ImageView ik = new Obraz(a, 10);
+            ik.setImageResource(Gra.IKONY_WERSJI[i]);
+            ik.setBackground(ksztalt(a, 0x00000000, 10, 0, 0));
+            ik.setClipToOutline(true);
+            w.addView(ik, new LinearLayout.LayoutParams(dp(a, 34), dp(a, 34)));
+            LinearLayout k = new LinearLayout(a);
+            k.setOrientation(LinearLayout.VERTICAL);
+            k.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
+            k.addView(tekst(a, "Cars " + wersja, 14.5f, BIALY, true));
+            int b = Gra.bity(a, pakiet);
+            String opis = Gra.AKTUALIZACJE[i] + (b > 0 ? (Gra.AKTUALIZACJE[i].length() > 0 ? " · " : "") + b + "-bit" : "");
+            if (opis.length() > 0) k.addView(tekst(a, opis, 11.5f, CIEMNOSZARY, false));
+            w.addView(k, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (ta) w.addView(tekst(a, "✓", 16, AKCENT, true));
+            w.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    okno.dismiss();
+                    if (ta) return;
+                    Gra.wybrana = wersja;
+                    Gra.wczytaj(a);
+                    Baza.zapomnijZrzuty();
+                    if (a instanceof Baza) ((Baza) a).zmianaGry();
+                }
+            });
+            l.addView(w);
+        }
+        if (l.getChildCount() == 0) {           // nic nie zainstalowane - lista nie ma czego pokazac
+            Baza.idz(a, Baza.WERSJE);
+            return;
+        }
+        l.setLayoutDirection(Teksty.rtl(Gra.jezyk) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        final android.widget.ScrollView sv = new android.widget.ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setBackground(ksztalt(a, KARTA, 14, AKCENT, 1.5f));
+        sv.addView(l);
+        int szer = Math.min(dp(a, 290), a.getWindow().getDecorView().getWidth() - dp(a, 24));
+        if (przy.getRootView() != a.getWindow().getDecorView()) {
+            // znaczek jest w oknie (np. "Wlaczyc cheaty?"): bez tego system obcina liste do ramki okna; nie moze tez wyjsc bokiem za ekran
+            okno.setClippingEnabled(false);
+            int[] m = new int[2];
+            przy.getLocationOnScreen(m);
+            int miejsce = przy.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? a.getWindow().getDecorView().getWidth() - m[0] : m[0] + przy.getWidth();
+            szer = Math.min(szer, miejsce - dp(a, 12));
+        }
+        l.measure(View.MeasureSpec.makeMeasureSpec(szer, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        okno.setContentView(sv);
+        okno.setWidth(szer);
+        okno.setHeight(Math.min(l.getMeasuredHeight(), okno.getMaxAvailableHeight(przy, dp(a, 6)) - dp(a, 12)));
+        okno.setFocusable(true);
+        okno.setOutsideTouchable(true);
+        okno.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        okno.setElevation(dp(a, 10));
+        okno.setAnimationStyle(0);
+        okno.setOnDismissListener(new android.widget.PopupWindow.OnDismissListener() {
+            @Override
+            public void onDismiss() {
+                strzalka.animate().rotation(0f).setDuration(180).start();
+            }
+        });
+        // gdy pod znaczkiem jest za malo miejsca (okno na dole ekranu, Samsung), lista idzie nad niego - z takim samym odstepem
+        int[] gdzie = new int[2];
+        przy.getLocationOnScreen(gdzie);
+        android.graphics.Rect widac = new android.graphics.Rect();
+        przy.getWindowVisibleDisplayFrame(widac);
+        int pod = widac.bottom - gdzie[1] - przy.getHeight() - dp(a, 6), nad = gdzie[1] - widac.top - dp(a, 6);
+        boolean doGory = okno.getHeight() > pod && nad > pod;
+        okno.showAsDropDown(przy, 0, doGory ? -(przy.getHeight() + okno.getHeight() + dp(a, 6)) : dp(a, 6), Gravity.END);
+        strzalka.animate().rotation(180f).setDuration(180).start();
+        // rozsuwa sie w dol spod znaczka
+        final int wys = okno.getHeight();
+        sv.setClipBounds(new android.graphics.Rect(0, 0, szer, 0));
+        final int szerokosc = szer;
+        android.animation.ValueAnimator an = android.animation.ValueAnimator.ofInt(0, wys);
+        an.setDuration(200);
+        an.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        an.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator v) {
+                int h = (Integer) v.getAnimatedValue();
+                sv.setClipBounds(h >= wys ? null : new android.graphics.Rect(0, 0, szerokosc, h));
+            }
+        });
+        an.start();
+    }
+
+    static android.widget.ImageView okragly(Context c, int ikona, int bokDp, int ikonaDp) {
+        android.widget.ImageView b = new android.widget.ImageView(c);
+        b.setImageResource(ikona);           // ikona, nie znak z czcionki: znak nie stoi na srodku (uwaga uzytkownika 28.12.2026)
+        b.setColorFilter(BIALY);
+        b.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        int o = dp(c, (bokDp - ikonaDp) / 2f);
+        b.setPadding(o, o, o, o);
+        b.setBackground(klikalny(c, ksztalt(c, KARTA, bokDp / 2f, OBRYS, 1), bokDp / 2f));
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, bokDp), dp(c, bokDp)));
         b.setClickable(true);
         return b;
     }
@@ -376,7 +535,8 @@ final class Ui {
         LinearLayout w = new LinearLayout(c);
         w.setGravity(Gravity.CENTER_VERTICAL);
         int ikona = "★".equals(znak) ? R.drawable.ik_poziom : "$".equals(znak) ? R.drawable.ik_monety
-                : "◆".equals(znak) ? R.drawable.ik_diamenty : 0;   // ikony z gry (Spritesheet_1 / icon_coinlarge)
+                : "◆".equals(znak) ? R.drawable.ik_diamenty : "⛽".equals(znak) ? R.drawable.ik_paliwo
+                : "auto".equals(znak) ? R.drawable.ik_auto : "lakier".equals(znak) ? R.drawable.ik_lakier : 0;   // ikony z gry (Spritesheet_1 / icon_coinlarge)
         if (ikona != 0) {
             android.widget.ImageView z = new android.widget.ImageView(c);
             z.setImageResource(ikona);
@@ -542,6 +702,17 @@ final class Ui {
         void wybrano(int nr);
     }
 
+    /** Czerwony znaczek "Zapis z cheatami" (Start, info o zapisie, kopie). */
+    static LinearLayout znakCheatow(Context c) {
+        TextView t = tekst(c, Teksty.t(Gra.jezyk, "ch_mark"), 11, ciemny ? 0xFFFF6B6B : 0xFFD32F2F, true);
+        t.setPadding(dp(c, 8), dp(c, 3), dp(c, 8), dp(c, 3));
+        t.setBackground(ksztalt(c, 0x22FF5252, 8, 0x66FF5252, 1));
+        LinearLayout w = new LinearLayout(c);
+        w.setPadding(0, dp(c, 7), 0, dp(c, 2));
+        w.addView(t);
+        return w;
+    }
+
     /** Maly znaczek z tekstem. */
     static TextView chip(Context c, String s, boolean akcent) {
         TextView t = tekst(c, s, 11, akcent ? AKCENT : SZARY, akcent);
@@ -551,6 +722,20 @@ final class Ui {
     }
 
     /** Przycisk: wypelniony kolorem zaznaczen albo z obrysem. */
+    static final int CZERWONY = 0xFFD93F3F;
+
+    static int czerwonyTekst() {
+        return ciemny ? 0xFFFF8080 : 0xFFC62828;
+    }
+
+    /** Czerwony przycisk "Napraw". */
+    static TextView czerwony(Context c, String s, View.OnClickListener klik) {
+        TextView t = przycisk(c, s, true, klik);
+        t.setTextColor(0xFFFFFFFF);
+        t.setBackground(klikalny(c, ksztalt(c, CZERWONY, 10, CZERWONY, 1), 10));
+        return t;
+    }
+
     static TextView przycisk(Context c, String s, boolean akcent, View.OnClickListener klik) {
         TextView t = tekst(c, s, 13.5f, akcent ? NA_AKCENCIE : BIALY, true);
         t.setGravity(Gravity.CENTER);

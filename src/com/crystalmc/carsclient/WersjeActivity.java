@@ -27,7 +27,7 @@ public final class WersjeActivity extends Baza {
             {R.drawable.w134, "1.3.4d", 32},
             {R.drawable.w130, "1.3.0v", 64},
             {R.drawable.w130, "1.3.0v", 32},
-            {R.drawable.w121, "1.2.1b", 0},
+            {R.drawable.w122, "1.2.2b", 0},
             {R.drawable.w110, "1.1.0g", 64},
             {R.drawable.w110, "1.1.0g", 32},
             {R.drawable.w101, "1.0.1g", 0},
@@ -110,8 +110,17 @@ public final class WersjeActivity extends Baza {
         zbuduj();
     }
 
+    private ScrollView przewijak;
+
     private void zbuduj() {
-        ScrollView sv = new ScrollView(this);
+        final int y = przewijak != null ? przewijak.getScrollY() : 0;     // po wybraniu wersji lista nie skacze
+        final ScrollView sv = przewijak = new ScrollView(this);
+        if (y > 0) sv.post(new Runnable() {
+            @Override
+            public void run() {
+                sv.scrollTo(0, y);
+            }
+        });
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
@@ -218,7 +227,11 @@ public final class WersjeActivity extends Baza {
         k.setOrientation(LinearLayout.VERTICAL);
         k.setGravity(Gravity.CENTER_HORIZONTAL);
         k.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
-        k.setBackground(Ui.ksztalt(this, zainst ? Ui.KARTA_WYB : Ui.KARTA, 14, zainst ? Ui.AKCENT : Ui.OBRYS, zainst ? 2f : 1));
+        // wybrana wersja: gruba jasna ramka + jasniejsze tlo; pozostale zainstalowane: cienka, przygaszona
+        boolean wybrana = zainst && nazwa.equals(Gra.WERSJE[Gra.wybranaWersja(this)]);
+        k.setBackground(Ui.ksztalt(this, wybrana ? Ui.KARTA_WYB : Ui.KARTA, 14,
+                wybrana ? Ui.AKCENT : zainst ? Ui.alfa(Ui.AKCENT, 0x59) : Ui.OBRYS, wybrana ? 4f : zainst ? 1.5f : 1));
+        k.setSelected(wybrana);
         if (!dostepna) k.setAlpha(0.55f);
 
         ImageView ik = new Ui.Obraz(this, 12);
@@ -303,14 +316,15 @@ public final class WersjeActivity extends Baza {
         }
         k.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (zainst) {
-            // caly kafelek zainstalowanej wersji (poza przyciskiem): wybierz ja i wroc na Start
+            // caly kafelek zainstalowanej wersji (poza przyciskiem): wybierz ja (zostajemy tutaj, przesuwa sie ramka)
             k.setBackground(Ui.klikalny(this, k.getBackground(), 14));
             k.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Gra.wybrana = nazwa;
                     Gra.wczytaj(WersjeActivity.this);
-                    Baza.idz(WersjeActivity.this, Baza.START);
+                    zapomnijZrzuty();
+                    zbuduj();
                 }
             });
         }

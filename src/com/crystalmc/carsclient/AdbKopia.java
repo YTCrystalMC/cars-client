@@ -25,6 +25,8 @@ public final class AdbKopia {
     static final String SKRYPT = "cars.sh";
     static final String WYNIK = "adb_kopia.zip";
     static final String STATUS = "adb_status.txt";
+    /** Gra Gameloftu (zawsze 1.3.4d). Stala wkompilowana - bez ladowania klasy Gra (Handler bez Loopera wywraca app_process). */
+    private static final String OFICJALNA = Gra.P134;
 
     private AdbKopia() {}
 
@@ -37,7 +39,7 @@ public final class AdbKopia {
             status(d, "start");
             System.out.println("Cars Client: copying the save of the official Cars: Fast as Lightning...");
             System.out.println("Look at the phone: leave the password empty and tap \"Back up my data\".");
-            p = Runtime.getRuntime().exec(new String[]{"bu", "backup", "-noapk", "-noobb", "-noshared", Gra.PAKIET});
+            p = Runtime.getRuntime().exec(new String[]{"bu", "backup", "-noapk", "-noobb", "-noshared", OFICJALNA});
             try {
                 p.getOutputStream().close();
             } catch (Throwable ignored) {
@@ -50,7 +52,7 @@ public final class AdbKopia {
             boolean kompresja = "1".equals(Oficjalna.linia(s));
             String szyfr = Oficjalna.linia(s);
             if (szyfr == null || !szyfr.equalsIgnoreCase("none")) throw new Exception("encrypted");
-            List<Object[]> pliki = Oficjalna.czytajTar(kompresja ? new InflaterInputStream(s) : s);
+            List<Object[]> pliki = Oficjalna.czytajTar(kompresja ? new InflaterInputStream(s) : s, OFICJALNA);
             int n = 0;
             for (Object[] o : pliki) {
                 if (!o[0].equals(Oficjalna.BAZA)) n++;
@@ -72,9 +74,9 @@ public final class AdbKopia {
         } catch (Throwable t) {
             String m = t.getMessage() != null ? t.getMessage() : t.toString();
             status(d, "error " + m);   // kody cancelled / nosave / encrypted - Cars Client pokazuje tekst w jezyku telefonu
-            if (m.equals(Oficjalna.BLAD_ANULOWANO)) m = "cancelled on the phone - nothing was copied. Run the command again and tap \"Back up my data\".";
-            else if (m.equals(Oficjalna.BLAD_BRAK_ZAPISU)) m = "no save in the backup - open the official game, play a moment, close it and try again.";
-            else if (m.equals("encrypted")) m = "the backup is encrypted - remove the desktop backup password (Developer options) and try again.";
+            if (m.equals(Oficjalna.BLAD_ANULOWANO)) m = "cancelled on the phone - nothing was copied. Run the same command again and tap \"Back up my data\".";
+            else if (m.equals(Oficjalna.BLAD_BRAK_ZAPISU)) m = "no save in the backup - open the official game, play a moment, close it and run the same command again.";
+            else if (m.equals("encrypted")) m = "the backup is encrypted - remove the desktop backup password (Developer options) and run the same command again.";
             System.out.println("ERROR: " + m);
         } finally {
             if (p != null) p.destroy();   // reszta kopii (pliki gry ~850 MB) nie jest potrzebna

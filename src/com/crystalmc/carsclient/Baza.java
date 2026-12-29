@@ -298,7 +298,9 @@ abstract class Baza extends Activity {
         odjezdza = false;
         wznowiony = true;
         biezaca = this;
-        if (wirt >= 0 && anim == null && wrocil) naMiejsce();
+        if (odrazuCel >= 0) zdejmij(warstwy[0]);
+        if (odrazuCel >= 0 || (wirt >= 0 && anim == null && wrocil)) naMiejsce();
+        odrazuCel = -1;
         if (mojaWersja != Ui.wersja) {
             mojaWersja = Ui.wersja;
             recreate();
@@ -325,7 +327,7 @@ abstract class Baza extends Activity {
         // zrzut do podgladu (po przesunieciu tresc jest juz odsunieta - zrzut zrobiony przy starcie gestu)
         getWindow().getDecorView().removeCallbacks(otworz);
         getWindow().getDecorView().removeCallbacks(odswiezZrzut);
-        if (!odjezdza) zrobZrzut();
+        if (!odjezdza && (!poziomo() || (zrzutStary && podgladPoziomo()))) zrobZrzut();
         super.onPause();
     }
 
@@ -342,6 +344,7 @@ abstract class Baza extends Activity {
             wjazdAlfa = 1f;
             wskPoz = Float.NaN;
             przebuduj();
+            Awaria.poObrocie(this);
         }
     }
 
@@ -382,6 +385,7 @@ abstract class Baza extends Activity {
             wejZ = -1;
             wejPoPrzesunieciu = false;
             wejdz(z, poPrz);
+            if (poPrz) bezPodskoku();
             if (poPrz && wejBezPodgladu) pojaw();
             wejBezPodgladu = false;
         } else if (Float.isNaN(wskPoz) || anim == null) {
@@ -559,9 +563,21 @@ abstract class Baza extends Activity {
         String napis = t(KLUCZE[nr]);
         napisyNaw[nr] = null;
         if (zNapisem) {
-            TextView n = Ui.tekst(this, napis, 10, Ui.CIEMNOSZARY, false);
+            final TextView n = Ui.tekst(this, napis, 10, Ui.CIEMNOSZARY, false);
             n.setSingleLine(true);
             n.setGravity(Gravity.CENTER);
+            n.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {       // dlugi napis (grecki): mniejszy zamiast uciety
+                @Override
+                public void onLayoutChange(View v, int a, int b, int c, int d, int e, int f, int g, int h) {
+                    final float ile = n.getPaint().measureText(n.getText().toString()), jest = n.getWidth();
+                    if (jest > 0 && ile > jest && n.getTextSize() > Ui.dp(Baza.this, 6)) n.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            n.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, n.getTextSize() * Math.max(0.7f, jest / ile * 0.97f));
+                        }
+                    });
+                }
+            });
             l.addView(n);
             napisyNaw[nr] = n;
         }
@@ -760,6 +776,16 @@ abstract class Baza extends Activity {
         return z >= 0 && z < KLASY.length && KLASY[z] == getClass() && !getIntent().hasExtra("folder");
     }
 
+    /** Wybrano inna gre z listy w naglowku: ten sam ekran, dane nowej gry. */
+    void zmianaGry() {
+        przebuduj();
+    }
+
+    /** Zmieniono wybrana gre: podglady innych zakladek (znaczek wersji, ustawienia gry) sa nieaktualne. */
+    static void zapomnijZrzuty() {
+        for (int i = 0; i < ZRZUTY.length; i++) ZRZUTY[i] = null;
+    }
+
     private static void sprawdzZrzuty() {
         if (zrzutyWersja != Ui.wersja) {
             zrzutyWersja = Ui.wersja;
@@ -769,13 +795,15 @@ abstract class Baza extends Activity {
 
     /** 565 zmienia odcien ciemnego tla (widac przy podmianie na prawdziwy ekran); oszczedzamy tylko na slabych i starych telefonach. */
     private boolean pelneKolory() {
-        if (Build.VERSION.SDK_INT < 26) return false;
         android.app.ActivityManager m = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        return m != null && !m.isLowRamDevice();
+        if (m == null) return false;
+        // stare urzadzenia z malym ekranem (tablet 1024x600: 2,3 MB na zakladke) tez dostaja pelne kolory
+        if (Build.VERSION.SDK_INT < 26) return m.getMemoryClass() >= 96 && ramkaTresci != null && ramkaTresci.getWidth() * ramkaTresci.getHeight() <= 1000000;
+        return !m.isLowRamDevice();
     }
 
     private void zrobZrzut() {
-        if (Ui.zegarek || ramkaTresci == null || tresc == null || wirt >= 0 || !glownyEkranZakladki()) return;
+        if (Ui.zegarek || ramkaTresci == null || tresc == null || wirt >= 0 || odrazuCel >= 0 || !glownyEkranZakladki()) return;
         int w = ramkaTresci.getWidth(), h = ramkaTresci.getHeight();
         if (w <= 0 || h <= 0) return;
         sprawdzZrzuty();
@@ -808,13 +836,13 @@ abstract class Baza extends Activity {
     private final Runnable odswiezZrzut = new Runnable() {
         @Override
         public void run() {
-            if (biezaca != Baza.this || isFinishing() || !zrzutStary || !spoczynek() || !przesuwanie()) return;
+            if (biezaca != Baza.this || isFinishing() || !zrzutStary || !spoczynek() || !(przesuwanie() || podgladPoziomo())) return;
             zrobZrzut();
         }
     };
 
     private boolean spoczynek() {
-        return gStan != 1 && gStan != 2 && gStan != 6 && anim == null && wirt < 0 && sasiad == null && !odjezdza;
+        return odrazuCel < 0 && gStan != 1 && gStan != 2 && gStan != 6 && anim == null && wirt < 0 && sasiad == null && !odjezdza;
     }
 
     /** Trwa tworzenie podgladu: tworzona zakladka nie rejestruje sie jako widoczna. */
@@ -834,7 +862,7 @@ abstract class Baza extends Activity {
     private final Runnable podglady = new Runnable() {
         @Override
         public void run() {
-            if (biezaca != Baza.this || isFinishing() || !przesuwanie()) return;
+            if (biezaca != Baza.this || isFinishing() || odrazuCel >= 0 || !(przesuwanie() || podgladPoziomo())) return;
             if (gStan == 1 || gStan == 2 || anim != null || wirt >= 0 || ramkaTresci.getWidth() <= 0) {
                 podgladyPozniej(250);
                 return;
@@ -843,7 +871,7 @@ abstract class Baza extends Activity {
                 for (int nr : new int[]{zakladka() + i, zakladka() - i}) {
                     if (nr <= START || nr >= KLASY.length || jestPodglad(nr) || NIEUDANE[nr]) continue;
                     zrobPodglad(nr);
-                    podgladyPozniej(60);
+                    podgladyPozniej(wolny(Baza.this) ? 200 : 60);
                     return;
                 }
             }
@@ -876,6 +904,7 @@ abstract class Baza extends Activity {
             z.ulozPodglad(ramkaTresci.getWidth(), ramkaTresci.getHeight());
             z.poUlozeniu();
             z.ulozPodglad(ramkaTresci.getWidth(), ramkaTresci.getHeight());
+            wysrodkujNapisy(z.ramkaTresci);
             z.zrobZrzut();
         } catch (Throwable t) {
             android.util.Log.w("CarsClient", "podglad " + nr, t);
@@ -888,6 +917,12 @@ abstract class Baza extends Activity {
         robiePodglad = false;
         if (!jestPodglad(nr)) NIEUDANE[nr] = true;      // zostaje sam tytul, bez ponawiania
         android.util.Log.i("CarsClient", "podglad " + nr + ": " + (android.os.SystemClock.uptimeMillis() - t0) + " ms, " + jestPodglad(nr));
+    }
+
+    /** Wysrodkowany napis w jednej linii android ustawia dopiero tuz przed pierwszym rysowaniem w oknie - na obrazku robionym w tle byl pusty. */
+    private static void wysrodkujNapisy(View v) {
+        if (v instanceof android.widget.TextView) ((android.widget.TextView) v).onPreDraw();
+        else if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) wysrodkujNapisy(((ViewGroup) v).getChildAt(i));
     }
 
     private void ulozPodglad(int w, int h) {
@@ -1081,6 +1116,22 @@ abstract class Baza extends Activity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         int akcja = e.getActionMasked();
+        if (akcja == MotionEvent.ACTION_DOWN && odrazuCel >= 0 && !naPasku((int) e.getRawX(), (int) e.getRawY())) gStan = 7;
+        else if (akcja == MotionEvent.ACTION_DOWN && gStan == 7) gStan = 0;
+        if (gStan == 7) {       // widac podglad nowej zakladki: dotyk nie moze trafic w stara tresc pod nim
+            if (akcja == MotionEvent.ACTION_DOWN) {
+                gX = e.getRawX();
+                gY = e.getRawY();
+            } else if (akcja == MotionEvent.ACTION_UP && odrazuCel >= 0 && ZRZUTY[odrazuCel] != null && ZRZUT_Y[odrazuCel] == 0
+                    && Math.abs(e.getRawX() - gX) < Ui.dp(this, 16) && Math.abs(e.getRawY() - gY) < Ui.dp(this, 16)) {
+                tapX = e.getX();
+                tapY = e.getY();
+                rzutY = 0;
+                gestKiedy = android.os.SystemClock.uptimeMillis();
+                if (biezaca != null && biezaca != this) biezaca.odbierzGest(20);
+            }
+            return true;
+        }
         if (akcja == MotionEvent.ACTION_DOWN) {
             gX = gPocz = e.getRawX();
             gY = e.getRawY();
@@ -1353,6 +1404,79 @@ abstract class Baza extends Activity {
     }
 
     /** Stukniecie w pasek, ktore trafilo w chwile podmiany ekranow - wykona je nowy ekran. */
+    /** Slaby albo stary sprzet (np. tablet z Androidem 5): budowa ekranu trwa 0,2-0,4 s, wiec bez wjazdu tresci. */
+    static boolean wolny(Activity a) {
+        if (Build.VERSION.SDK_INT < 24) return true;
+        if (malyRam == null) {
+            android.app.ActivityManager m = (android.app.ActivityManager) a.getSystemService(ACTIVITY_SERVICE);
+            malyRam = m != null && m.isLowRamDevice();
+        }
+        return malyRam;
+    }
+
+    private static Boolean malyRam;
+
+    /** Slaby sprzet, poziomo: podglady zakladek sa tylko do natychmiastowego pokazania po stuknieciu w pasek (bez przesuwania). */
+    private boolean podgladPoziomo() {
+        return !Ui.zegarek && ramkaTresci != null && poziomo() && wolny(this) && glownyEkranZakladki();
+    }
+
+    private int odrazuCel = -1;
+    private final Runnable odrazuOtworz = new Runnable() {
+        @Override
+        public void run() {
+            if (odrazuCel < 0 || isFinishing()) return;
+            int cel = odrazuCel;
+            if (podgladPoziomo() && (zrzutStary || !jestPodglad(zakladka()))) {      // wlasny zrzut dopiero teraz - po pokazaniu nowej zakladki
+                int w = warstwy[0].getVisibility();
+                warstwy[0].setVisibility(View.INVISIBLE);
+                odrazuCel = -1;
+                zrobZrzut();
+                odrazuCel = cel;
+                warstwy[0].setVisibility(w);
+            }
+            odrazuWys = ramkaTresci == null ? 0 : ramkaTresci.getHeight();
+            idz(Baza.this, cel, true);
+        }
+    };
+    /** Wysokosc tresci na poprzednim ekranie. Android 5: pierwsza klatka nowego okna ma pasek systemu odjety dwa razy (dol podskakiwal). */
+    private static int odrazuWys;
+
+    private void bezPodskoku() {
+        final int wys = odrazuWys;
+        odrazuWys = 0;
+        if (wys <= 0 || ramkaTresci == null || !poziomo()) return;
+        final View r = ramkaTresci;
+        r.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            private int prob;
+
+            @Override
+            public boolean onPreDraw() {
+                if (r.getHeight() < wys && prob++ < 6) {
+                    r.requestLayout();
+                    return false;              // poprzedni ekran zostaje jeszcze chwile widoczny
+                }
+                r.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
+    }
+
+    /** Slaby sprzet, uklad poziomy: zaznaczenie przeskakuje w nastepnej klatce, dopiero potem powstaje nowy ekran. */
+    private void odrazu(int nr) {
+        zatrzymajAnim();
+        odrazuCel = nr;
+        wskPoz = nr;
+        przes = 0;
+        wjazdAlfa = 1f;
+        zastosujStan();
+        if (jestPodglad(nr)) warstwy[0].pokaz(ZRZUTY[nr]);
+        else zdejmij(warstwy[0]);
+        final View d = getWindow().getDecorView();
+        d.removeCallbacks(odrazuOtworz);
+        d.postDelayed(odrazuOtworz, 34);
+    }
+
     private static int klikCel = -1;
     private static long klikKiedy;
 
@@ -1367,6 +1491,7 @@ abstract class Baza extends Activity {
         }
         if (!przesuwanie() || ramkaTresci.getWidth() <= 0) {     // poziomo, podekrany (kopie, foldery): zwykle otwarcie
             if (wirt >= 0 && nr == zakladka()) naMiejsce();
+            else if (nr != zakladka() && !odjezdza && wolny(this) && !Ui.zegarek) odrazu(nr);
             else idz(this, nr);
             return;
         }
@@ -1447,10 +1572,10 @@ abstract class Baza extends Activity {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         Intent cel = nr == START ? glowny : new Intent(a, KLASY[nr]).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
         cel.putExtra(Z_ZAKLADKI, z).putExtra(PO_PRZESUNIECIU, poPrzesunieciu)
-                .putExtra(BEZ_PODGLADU, poPrzesunieciu && ZRZUTY[nr] == null);
+                .putExtra(BEZ_PODGLADU, poPrzesunieciu && ZRZUTY[nr] == null && !(a instanceof Baza && ((Baza) a).odrazuCel == nr));
         if (nr == START || a instanceof MainActivity) {
             a.startActivity(cel);
-        } else if (poPrzesunieciu) {
+        } else if (poPrzesunieciu && !(a instanceof Baza && !((Baza) a).glownyEkranZakladki())) {
             // stary ekran zamykamy chwile pozniej: zamkniety od razu zabieral ze soba palec w trakcie nastepnego przesuniecia
             a.startActivity(cel);
             final Activity stary = a;

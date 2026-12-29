@@ -38,6 +38,21 @@ final class Teksty {
     /** LATKA 10b: nowe/zmienione teksty z innych plikow (10 jezykow jak w d). */
     static void d2(String k, String... w) { T.put(k, w); }
 
+    /** Uzupelnia jeden jezyk: klucz, tekst, klucz, tekst... (TekstyDodatkowe). */
+    static void uzup(String kod, String... kv) {
+        int i = indeks(kod);
+        for (int n = 0; n + 1 < kv.length; n += 2) {
+            String[] w = T.get(kv[n]);
+            if (w == null) continue;
+            if (w.length < KODY.length) {         // reszta jezykow byla w X
+                String[] x = new String[KODY.length];
+                for (int j = 0; j < x.length; j++) x[j] = t(KODY[j], kv[n]);
+                T.put(kv[n], w = x);
+            }
+            w[i] = kv[n + 1];
+        }
+    }
+
     /** LATKA 10b: dopisuje (lub zastepuje) teksty jezyka dodatkowego, nie kasujac reszty. */
     static void j2(String kod, String... kv) {
         HashMap<String, String> m = X.get(kod);
@@ -194,6 +209,8 @@ final class Teksty {
         d("applied_on_play", "Saved. It will be applied when you tap Apply & Play.", "Zapisano. Zostanie zastosowane po kliknięciu Zastosuj i graj.", "Сохранено. Применится при нажатии «Применить и играть».", "Збережено. Застосується після натискання «Застосувати й грати».", "Gespeichert. Wird bei „Übernehmen & Spielen“ angewendet.", "Enregistré. Sera appliqué avec « Appliquer et jouer ».", "Guardado. Se aplicará al tocar «Aplicar y jugar».", "Salvato. Verrà applicato con «Applica e gioca».", "Salvo. Será aplicado ao tocar em “Aplicar e jogar”.", "Kaydedildi. “Uygula ve oyna”ya dokununca uygulanacak.");
         d("working", "Please wait…", "Proszę czekać…", "Подождите…", "Зачекайте…", "Bitte warten…", "Patiente…", "Espera…", "Attendi…", "Aguarde…", "Lütfen bekle…");
         d("failed", "Something went wrong.", "Coś poszło nie tak.", "Что-то пошло не так.", "Щось пішло не так.", "Etwas ist schiefgelaufen.", "Un problème est survenu.", "Algo salió mal.", "Qualcosa è andato storto.", "Algo deu errado.", "Bir şeyler ters gitti.");
+        d("feedback", "Give feedback", "Podziel się opinią", "Оставить отзыв", "Залишити відгук", "Feedback geben", "Donner ton avis", "Dar tu opinión", "Lascia un feedback", "Dar feedback", "Geri bildirim ver");
+        d("feedback_body", "Write what you like, what you would change, or describe a bug:\n\n\n\nThe attached file contains technical information about the device and the game.", "Napisz, co Ci się podoba, co byś zmienił(a), albo opisz błąd:\n\n\n\nZałączony plik zawiera informacje techniczne o urządzeniu i grze.", "Напишите, что вам нравится, что стоит изменить, или опишите ошибку:\n\n\n\nВложенный файл содержит техническую информацию об устройстве и игре.", "Напишіть, що вам подобається, що варто змінити, або опишіть помилку:\n\n\n\nВкладений файл містить технічну інформацію про пристрій і гру.", "Schreib, was dir gefällt, was du ändern würdest, oder beschreibe einen Fehler:\n\n\n\nDie angehängte Datei enthält technische Informationen über das Gerät und das Spiel.", "Écris ce qui te plaît, ce que tu changerais, ou décris un bug :\n\n\n\nLe fichier joint contient des informations techniques sur l'appareil et le jeu.", "Escribe qué te gusta, qué cambiarías o describe un error:\n\n\n\nEl archivo adjunto contiene información técnica sobre el dispositivo y el juego.", "Scrivi cosa ti piace, cosa cambieresti o descrivi un bug:\n\n\n\nIl file allegato contiene informazioni tecniche sul dispositivo e sul gioco.", "Escreva o que você gosta, o que mudaria ou descreva um bug:\n\n\n\nO arquivo anexado contém informações técnicas sobre o dispositivo e o jogo.", "Neyi beğendiğini, neyi değiştireceğini yaz ya da bir hatayı anlat:\n\n\n\nEkteki dosya cihaz ve oyun hakkında teknik bilgiler içerir.");
         d("report", "Report a bug", "Zgłoś błąd", "Сообщить об ошибке", "Повідомити про помилку", "Fehler melden", "Signaler un bug", "Informar de un error", "Segnala un bug", "Relatar um bug", "Hata bildir");
         d("report_desc", "Send a report to the developer (opens your e-mail app)", "Wyślij zgłoszenie do twórcy (otwiera aplikację poczty)", "Отправить отчёт разработчику (откроется почта)", "Надіслати звіт розробнику (відкриється пошта)", "Bericht an den Entwickler senden (öffnet deine E-Mail-App)", "Envoyer un rapport au développeur (ouvre ton app e-mail)", "Enviar un informe al desarrollador (abre tu app de correo)", "Invia un rapporto allo sviluppatore (apre l'app e-mail)", "Enviar um relatório ao desenvolvedor (abre seu app de e-mail)", "Geliştiriciye rapor gönder (e-posta uygulaman açılır)");
         d("report_body", "Describe what happened (what you did, what you expected, what went wrong):\n\n\n\nThe attached file contains technical information about the device and the game.", "Opisz, co się stało (co robiłeś, czego oczekiwałeś, co poszło nie tak):\n\n\n\nZałączony plik zawiera informacje techniczne o urządzeniu i grze.", "Опишите, что произошло (что вы делали, что ожидали, что пошло не так):\n\n\n\nВложенный файл содержит техническую информацию об устройстве и игре.", "Опишіть, що сталося (що ви робили, чого очікували, що пішло не так):\n\n\n\nВкладений файл містить технічну інформацію про пристрій і гру.", "Beschreibe, was passiert ist (was du gemacht hast, was du erwartet hast, was schiefging):\n\n\n\nDie angehängte Datei enthält technische Infos zum Gerät und zum Spiel.", "Décris ce qui s'est passé (ce que tu faisais, ce que tu attendais, ce qui n'a pas marché) :\n\n\n\nLe fichier joint contient des informations techniques sur l'appareil et le jeu.", "Describe qué pasó (qué hacías, qué esperabas, qué falló):\n\n\n\nEl archivo adjunto contiene información técnica del dispositivo y del juego.", "Descrivi cosa è successo (cosa facevi, cosa ti aspettavi, cosa non ha funzionato):\n\n\n\nIl file allegato contiene informazioni tecniche sul dispositivo e sul gioco.", "Descreva o que aconteceu (o que você fazia, o que esperava, o que deu errado):\n\n\n\nO arquivo anexado contém informações técnicas do aparelho e do jogo.", "Ne olduğunu anlat (ne yapıyordun, ne bekliyordun, ne ters gitti):\n\n\n\nEkteki dosya cihaz ve oyun hakkında teknik bilgiler içerir.");
@@ -214,9 +231,14 @@ final class Teksty {
         // Cars Client 1.0: launcher (po wszystkich, czesc kluczy nowa)
         TekstyClient.dodaj();
         TekstyInfo.dodaj();
+        TekstyImport.dodaj();
+        TekstyCheaty.dodaj();
         TekstyWersje.dodaj();
+        TekstyChmura.dodaj();
+        TekstyKategorie.dodaj();
         TekstyPrzenies.dodaj();
         TekstyPozostalosci.dodaj();
+        TekstyDodatkowe.dodaj();      // na koncu: uzupelnia braki
     }
 
     static int indeks(String kod) {

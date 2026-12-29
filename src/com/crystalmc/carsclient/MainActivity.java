@@ -92,6 +92,13 @@ public final class MainActivity extends Baza {
                 wypelnijZapis();
             }
         });
+        Kategorie.codzienna(this);
+        ChmuraKarta.sprawdz(this, new Runnable() {
+            @Override
+            public void run() {
+                wypelnijZapis();
+            }
+        });
     }
 
     @Override
@@ -138,7 +145,7 @@ public final class MainActivity extends Baza {
             ((LinearLayout.LayoutParams) kop.getLayoutParams()).topMargin = Ui.dp(this, 10);
             prawa.addView(kop);
         } else if (st == Gra.OFICJALNA) {
-            TextView of = Ui.tekst(this, "ℹ  " + t("official_hint"), 13, Ui.OSTRZ_TEKST, false);
+            TextView of = Ui.tekst(this, Ui.emoji("ℹ", "💡") + "  " + t("official_hint"), 13, Ui.OSTRZ_TEKST, false);
             of.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             of.setBackground(Ui.klikalny(this, Ui.ksztalt(this, Ui.OSTRZ_TLO, 14, Ui.ZLOTY, 1.5f), 14));
             of.setOnClickListener(new View.OnClickListener() {
@@ -164,7 +171,7 @@ public final class MainActivity extends Baza {
             kor.addView(prawa, pp);
             View odstep = new View(this);
             kor.addView(odstep, new LinearLayout.LayoutParams(1, Ui.dp(this, 10)));
-            String[] em = {"🎮", "📺", "💾", "⚙️"};
+            String[] em = {"🎮", "📺", "💾", Ui.emoji("⚙️", "🔧")};
             String[] kl = {"nav_versions", "nav_display", "nav_saves", "settings"};
             final int[] cel = {WERSJE, EKRAN, ZAPISY, USTAWIENIA};
             for (int i = 0; i < 4; i++) {
@@ -268,11 +275,13 @@ public final class MainActivity extends Baza {
         else ik.setImageDrawable(ikonaGry());
         ik.setBackground(Ui.ksztalt(this, 0x33000000, 10, 0, 0));
         ik.setClipToOutline(true);
-        glowny.addView(ik, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        LinearLayout.LayoutParams ikp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46));
+        ikp.setMarginEnd(Ui.dp(this, 12));
+        glowny.addView(ik, ikp);
         if (Ui.zegarek) ik.setVisibility(View.GONE);     // zegarek: bez ikony - miejsce na napis
         LinearLayout kol = new LinearLayout(this);
         kol.setOrientation(LinearLayout.VERTICAL);
-        kol.setPaddingRelative(Ui.dp(this, Ui.zegarek ? 4 : 12), 0, 0, 0);
+        kol.setPaddingRelative(Ui.dp(this, Ui.zegarek ? 4 : 0), 0, 0, 0);
         TextView tyt = Ui.tekst(this, t(wkrotce ? "soon" : akt != null ? "update_launch" : jest ? "launch" : "download_btn"), Ui.zegarek ? 17 : 20, Ui.NA_AKCENCIE, true);
         tyt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tyt.setLetterSpacing(0.04f);
@@ -374,14 +383,55 @@ public final class MainActivity extends Baza {
     }
 
     private String opisWersji() {
-        String w = Gra.wersjaGry(this);
+        String w = Gra.wersjaGry(this), wyb = Gra.WERSJE[Gra.wybranaWersja(this)];
         if (w == null) {
-            return "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)] + " · " + Gra.bityZalecane() + "-bit";
+            return Gra.podpis(this, wyb, wyb) + " · " + Gra.bityZalecane() + "-bit";
         }
         int b = Gra.bity(this);
-        String s = "Cars " + w + (b > 0 ? " · " + b + "-bit" : "");
+        String s = Gra.podpis(this, wyb, w) + (b > 0 ? " · " + b + "-bit" : "");
         if (Gra.stan(this) == Gra.OFICJALNA) s += " · " + t("official_ver");
         return s;
+    }
+
+    /** Wlasna nazwa wersji; puste pole = z powrotem "Cars 1.3.4d". */
+    private void nazwijWersje(final String wersja) {
+        final android.widget.EditText p = new android.widget.EditText(this);
+        String teraz = Gra.nazwaWlasna(this, wersja);
+        p.setHint("Cars " + wersja);
+        p.setText(teraz);
+        p.setSelection(teraz.length());
+        p.setSingleLine(true);
+        p.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        p.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(20)});
+        p.setTextColor(Ui.BIALY);
+        p.setHintTextColor(Ui.CIEMNOSZARY);
+        p.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.AKCENT));
+        FrameLayout ramka = new FrameLayout(this);
+        ramka.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        ramka.addView(p);
+        final AlertDialog okno = new AlertDialog.Builder(this, Ui.dialog())
+                .setTitle("Cars " + wersja)
+                .setView(ramka)
+                .setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int i) {
+                        Gra.zapiszNazwe(MainActivity.this, wersja, p.getText().toString().replaceAll("\\s+", " ").trim());
+                        przebuduj();
+                    }
+                })
+                .setNegativeButton(t("cancel"), null)
+                .create();
+        if (okno.getWindow() != null) okno.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        okno.show();
+        p.requestFocus();
+        p.postDelayed(new Runnable() {       // lista pod strzalka dopiero oddaje fokus - klawiatura chwile pozniej
+            @Override
+            public void run() {
+                if (!okno.isShowing()) return;
+                p.requestFocus();
+                ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(p, 0);
+            }
+        }, 250);
     }
 
     /** Lista pod strzalka: zainstalowana wersja + "Zarzadzaj wersjami...". */
@@ -416,13 +466,34 @@ public final class MainActivity extends Baza {
             LinearLayout k = new LinearLayout(this);
             k.setOrientation(LinearLayout.VERTICAL);
             k.setPaddingRelative(Ui.dp(this, 10), 0, Ui.dp(this, 8), 0);
-            k.addView(Ui.tekst(this, "Cars " + Gra.WERSJE[i], 14, Ui.BIALY, true));
+            String wlasna = Gra.nazwaWlasna(this, Gra.WERSJE[i]);
+            TextView naz = Ui.tekst(this, wlasna.length() > 0 ? wlasna : "Cars " + Gra.WERSJE[i], 14, Ui.BIALY, true);
+            naz.setMaxLines(1);
+            naz.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            k.addView(naz);
             int b = jest ? Gra.bity(this, pakiet) : 0;
             String stan = jest ? (b > 0 ? b + "-bit · " : "") + t("installed") : Gra.wydana(i) ? "" : t("soon");
-            String opis = Gra.AKTUALIZACJE[i] + (Gra.AKTUALIZACJE[i].length() > 0 && stan.length() > 0 ? " · " : "") + stan;
+            String opis = (wlasna.length() > 0 ? "Cars " + Gra.WERSJE[i] + " · " : "") + Gra.AKTUALIZACJE[i] + (Gra.AKTUALIZACJE[i].length() > 0 && stan.length() > 0 ? " · " : "") + stan;
             k.addView(Ui.tekst(this, opis, 11.5f, Ui.CIEMNOSZARY, false));
             w.addView(k, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             if (i == wyb) w.addView(Ui.tekst(this, "✓", 16, Ui.AKCENT, true));
+            if (i == wyb && !Ui.zegarek) {       // olowek: wlasna nazwa wybranej wersji (przy kazdej - opisy lamaly sie na 2 linie)
+                ImageView ol = new ImageView(this);
+                ol.setImageResource(R.drawable.ic_olowek);
+                ol.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.CIEMNOSZARY));
+                int pd = Ui.dp(this, 10);
+                ol.setPadding(pd, pd, pd, pd);
+                ol.setBackground(Ui.klikalny(this, Ui.ksztalt(this, 0x00000000, 18, 0, 0), 18));
+                ol.setContentDescription("✎ Cars " + Gra.WERSJE[i]);
+                ol.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        lista.dismiss();
+                        nazwijWersje(Gra.WERSJE[nr]);
+                    }
+                });
+                w.addView(ol, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+            }
             w.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -477,38 +548,135 @@ public final class MainActivity extends Baza {
         if (kartaZapisu == null) return;
         LinearLayout k = kartaZapisu;
         k.removeAllViews();
+        k.setBackground(ChmuraKarta.doNaprawy(this) ? Ui.ksztalt(this, Ui.KARTA, 14, Ui.CZERWONY, 2) : Ui.ksztalt(this, Ui.KARTA, 14, Ui.OBRYS, 1));
         LinearLayout g = new LinearLayout(this);
         g.setGravity(Gravity.CENTER_VERTICAL);
-        TextView n = Ui.tekst(this, t("your_save"), 11.5f, Ui.SZARY, true);
+        TextView n = Ui.tekst(this, ChmuraKarta.tytul(this), 11.5f, Ui.SZARY, true);
         n.setLetterSpacing(0.06f);
-        g.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final Runnable potem = new Runnable() {
+            @Override
+            public void run() {
+                wypelnijZapis();
+            }
+        };
+        boolean chmura = ChmuraKarta.widoczna(this), wasko = poziomo();
+        View sync = ChmuraKarta.wierszSynchronizacji(this, potem);
+        LinearLayout nag = new LinearLayout(this);
+        nag.setOrientation(LinearLayout.VERTICAL);
+        nag.addView(chmura ? ChmuraKarta.duzyTytul(this) : n);
+        if (sync != null && !wasko) nag.addView(sync);
+        if (chmura && !wasko) g.setMinimumHeight(Ui.dp(this, 38));       // tyle samo z wierszem synchronizacji i bez niego
+        g.addView(nag, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         String w = Gra.wersjaGry(this);
         if (w != null) g.addView(Ui.tekst(this, w, 11.5f, Ui.CIEMNOSZARY, false));
-        k.addView(g);
         int st = Gra.stan(this);
-        if (st == Gra.OK && Statystyki.sa()) {
+        if (st == Gra.OK) {
+            TextView i = Ui.tekst(this, "i", 13, Ui.AKCENT, true);
+            i.setTypeface(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC);
+            i.setGravity(Gravity.CENTER);
+            i.setContentDescription(t("info"));
+            i.setBackground(Ui.klikalny(this, Ui.ksztalt(this, Ui.alfa(Ui.AKCENT, 0x26), 13, Ui.AKCENT, 1.5f), 13));
+            i.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    infoZapisu();
+                }
+            });
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+            ip.setMarginStart(Ui.dp(this, 8));
+            g.addView(i, ip);
+        }
+        k.addView(g);
+        if (sync != null && wasko) k.addView(sync);
+        LinearLayout l = k;                       // gwiazdka, monety, diamenty; z chmura - maly przelacznik obok, pod "i"
+        if (chmura) {
+            LinearLayout rzad = new LinearLayout(this);
+            l = new LinearLayout(this);
+            l.setOrientation(LinearLayout.VERTICAL);
+            rzad.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rzad.addView(ChmuraKarta.przelacznik(this, potem), pp);
+            k.addView(rzad);
+        }
+        KopiaInfo lok = ChmuraKarta.zastepczo(this) ? ChmuraKarta.lokalny() : null;
+        if (lok != null && lok.poziom > 0) {              // chmura niedostepna: zapis z urzadzenia
             NumberFormat nf = NumberFormat.getIntegerInstance(Locale.forLanguageTag(Gra.jezyk));
-            k.addView(stat("★", Ui.POZIOM_TLO, Ui.POZIOM_ZNAK, String.format(t("level"), nf.format(Statystyki.poziom))));
-            k.addView(stat("$", Ui.MONETY_TLO, 0xFFFFFFFF, nf.format(Statystyki.monety)));
-            k.addView(stat("◆", Ui.DIAMENTY_TLO, 0xFFFFFFFF, nf.format(Statystyki.diamenty)));
+            l.addView(stat("★", Ui.POZIOM_TLO, Ui.POZIOM_ZNAK, String.format(t("level"), nf.format(lok.poziom))));
+            l.addView(stat("$", Ui.MONETY_TLO, 0xFFFFFFFF, nf.format(lok.monety)));
+            l.addView(stat("◆", Ui.DIAMENTY_TLO, 0xFFFFFFFF, nf.format(lok.diamenty)));
+            if (lok.cheaty) l.addView(Ui.znakCheatow(this));
+        } else if (ChmuraKarta.zastepczo(this)) {
+            TextView h = Ui.tekst(this, t("cl_never"), 13, Ui.SZARY, false);
+            h.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+            l.addView(h);
+        } else if (st == Gra.OK && Statystyki.sa()) {
+            NumberFormat nf = NumberFormat.getIntegerInstance(Locale.forLanguageTag(Gra.jezyk));
+            l.addView(stat("★", Ui.POZIOM_TLO, Ui.POZIOM_ZNAK, String.format(t("level"), nf.format(Statystyki.poziom))));
+            l.addView(stat("$", Ui.MONETY_TLO, 0xFFFFFFFF, nf.format(Statystyki.monety)));
+            l.addView(stat("◆", Ui.DIAMENTY_TLO, 0xFFFFFFFF, nf.format(Statystyki.diamenty)));
+            if (Statystyki.cheaty) l.addView(Ui.znakCheatow(this));
         } else {
             TextView h = Ui.tekst(this, t(st == Gra.OFICJALNA ? "save_official" : "save_hint"), 13, Ui.SZARY, false);
             h.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
-            k.addView(h);
+            l.addView(h);
         }
         if (st == Gra.OK) {
-            LinearLayout chipy = new LinearLayout(this);
-            chipy.setPadding(0, Ui.dp(this, 8), 0, 0);
             String tryb = Gra.wysokosc > 0 ? Gra.wysokosc + "p" : TekstyObraz.nazwa(Gra.tryb);
-            chipy.addView(Ui.chip(this, tryb, true));
-            chipy.setOnClickListener(new View.OnClickListener() {
+            LinearLayout chipy = new LinearLayout(this);
+            LinearLayout lewy = new LinearLayout(this);
+            lewy.setPaddingRelative(0, Ui.dp(this, 8), Ui.dp(this, 12), 0);
+            lewy.addView(Ui.chip(this, tryb, true));
+            lewy.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Baza.idz(MainActivity.this, EKRAN);
                 }
             });
+            chipy.addView(lewy);
+            if (!Gra.bezCheatow(this)) {       // po prawej: Ustawienia -> Cheaty (takze przed pierwsza gra); pole dotyku wieksze niz znaczek
+                chipy.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+                LinearLayout prawy = new LinearLayout(this);
+                prawy.setPaddingRelative(Ui.dp(this, 24), Ui.dp(this, 8), 0, 0);
+                TextView ch = Ui.chip(this, t("cheats"), true);
+                ch.setSingleLine(true);
+                prawy.addView(ch);
+                prawy.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        SettingsActivity.cheaty(MainActivity.this);
+                    }
+                });
+                chipy.addView(prawy);
+            }
             k.addView(chipy);
         }
+    }
+
+    /** "i" na karcie zapisu: wszystkie szczegoly obecnego zapisu wybranej gry. */
+    private void infoZapisu() {
+        if (ChmuraKarta.zastepczo(this) && ChmuraKarta.lokalny() != null) {
+            OknoImportu.info(this, "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)], ChmuraKarta.lokalny().data, ChmuraKarta.lokalny());
+            return;
+        }
+        final android.app.AlertDialog czekaj = Ui.czekaj(this, null);
+        final String nazwa = "Cars " + Gra.WERSJE[Gra.wybranaWersja(this)];
+        Gra.wywolajAsync(this, "eksport", null, new Gra.Wynik() {
+            @Override
+            public void gotowe(android.os.Bundle b) {
+                Ui.zamknijOkno(czekaj);
+                if (b == null) {
+                    Ui.bladGry(MainActivity.this, Gra.BRAK_DOSTEPU);
+                    return;
+                }
+                byte[] zip = b.getBoolean("ok") ? b.getByteArray("zip") : null;
+                if (zip == null || Oficjalna.sprawdzZip(zip) < 0) {
+                    Ui.info(MainActivity.this, t("no_save_yet"));
+                    return;
+                }
+                KopiaInfo k = KopiaInfo.odczytaj(zip);
+                OknoImportu.info(MainActivity.this, nazwa, k.data, k);
+            }
+        });
     }
 
     private View stat(String znak, int tlo, int kolor, String tekst) {
@@ -541,7 +709,7 @@ public final class MainActivity extends Baza {
         return r;
     }
 
-    /** Okno "Wydanie 1.0" (jak release na GitHubie): tytul, kreska, opis zmian, na dole Zamknij (lewo) i Zglos blad (prawo). */
+    /** Okno "Wydanie 1.0" (jak release na GitHubie): tytul, kreska, opis zmian, na dole Zamknij (lewo) i Podziel sie opinia (prawo). */
     private void oknoWydania() {
         if (!Aktualizacje.wersjaAplikacji(this).equals(Gra.ustawieniaAplikacji(this).getString("wydanie_czytane", ""))) {
             Gra.ustawieniaAplikacji(this).edit().putString("wydanie_czytane", Aktualizacje.wersjaAplikacji(this)).apply();
@@ -558,7 +726,9 @@ public final class MainActivity extends Baza {
         kp.bottomMargin = Ui.dp(this, 10);
         l.addView(kreska, kp);
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(Ui.tekst(this, t("rel_d"), 14, Ui.BIALY, false));
+        TextView tresc = Ui.tekst(this, TekstyWydanie.t(Gra.jezyk, 0).replace("🖥️", Ui.emoji("🖥️", "📺")), 14, Ui.BIALY, false);
+        if (Teksty.rtl(Gra.jezyk)) tresc.setTextDirection(View.TEXT_DIRECTION_RTL);      // linie od "1.2.2b" i "YouTube" tez od prawej
+        sv.addView(tresc);
         l.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout dol = new LinearLayout(this);
         dol.setOrientation(LinearLayout.HORIZONTAL);
@@ -572,11 +742,11 @@ public final class MainActivity extends Baza {
         }));
         View odstep = new View(this);
         dol.addView(odstep, new LinearLayout.LayoutParams(0, 1, 1));
-        dol.addView(Ui.przycisk(this, t("report"), true, new View.OnClickListener() {
+        dol.addView(Ui.przycisk(this, t("feedback"), true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Ui.zamknijOkno(okno[0]);
-                Raport.wyslij(MainActivity.this, "user", null);
+                Raport.wyslij(MainActivity.this, "feedback", null);
             }
         }));
         l.addView(dol);
@@ -667,10 +837,10 @@ public final class MainActivity extends Baza {
         if (jest) pytanieMotyw();
     }
 
-    /** Tylko gra z "Automatycznym", w ktorej gracz nie wybral jeszcze motywu. 1.1.0g pomijamy (ma wlasny: snieg + swieta). */
+    /** Tylko gra z "Automatycznym", w ktorej gracz nie wybral jeszcze motywu. 1.1.0g i 1.2.2b pomijamy (maja wlasny snieg). */
     private void pytanieMotyw() {
         if (!poSynchronizacji || isFinishing() || !hasWindowFocus() || oknoMotyw != null && oknoMotyw.isShowing()) return;
-        if (Gra.stan(this) != Gra.OK || !Gra.motywy || Gra.motywAuto < 0 || Gra.motyw != 0 || Gra.P110.equals(Gra.PAKIET)) return;
+        if (Gra.stan(this) != Gra.OK || !Gra.motywy || Gra.motywAuto < 0 || Gra.motyw != 0 || Gra.P110.equals(Gra.PAKIET) || Gra.P122.equals(Gra.PAKIET)) return;
         final String pakiet = Gra.PAKIET, klucz = "motyw_pytanie_" + pakiet;
         if (Gra.ustawieniaAplikacji(this).getBoolean(klucz, false)) return;
         LinearLayout l = new LinearLayout(this);

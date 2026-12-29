@@ -162,16 +162,70 @@ public final class DebugActivity extends Baza {
                 recreate();
             }
         });
+        dodaj(r4, "Remove cheat mark (" + Gra.WERSJE[Gra.wybranaWersja(this)] + ")", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Cheaty.usunZnak(DebugActivity.this, new Gra.Wynik() {
+                    @Override
+                    public void gotowe(Bundle b) {
+                        Ui.komunikat(DebugActivity.this, b.getString("tekst"));
+                        Ui.wersja++;       // Start pokaze zapis juz bez znaku
+                        Statystyki.odswiez(DebugActivity.this, new Runnable() {
+                            @Override
+                            public void run() {
+                                zbuduj();
+                            }
+                        });
+                    }
+                });
+            }
+        });
         dodaj(r3, "Clear downloads", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Ui.komunikat(DebugActivity.this, (Pobieranie.wyczysc(DebugActivity.this) / 1048576) + " MB");
             }
         });
+        // zapis w chmurze: serwer probny na komputerze (narzedzia/test_chmura, adb reverse tcp:8791 tcp:8791) zamiast Dysku Google
+        final boolean pr = Dysk.probny(this) != null;
+        LinearLayout r5 = new LinearLayout(this);
+        dodaj(r5, "Cloud test server (USB): " + (pr ? "ON" : "OFF"), false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new Thread(new Runnable() {         // jak zmiana konta: niewyslany postep idzie na stary Dysk, kopia chmury znika z telefonu
+                    @Override
+                    public void run() {
+                        try {
+                            Chmura.pozegnajKonto(getApplicationContext(), Gra.P134);
+                        } catch (Exception e) {
+                            android.util.Log.w("Chmura", "pozegnajKonto: " + e);
+                        }
+                        Dysk.prefs(DebugActivity.this).edit().putString("probny", pr ? null : "http://127.0.0.1:8791").commit();
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                recreate();
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+        // miejsce na koncie Google: udawane 120 MB albo pelne konto (nic nie zmienia na Dysku)
+        final long ud = Dysk.prefs(this).getLong("udawane", -1);
+        dodaj(r5, "Google space test: " + (ud < 0 ? "OFF (real: " + (Dysk.wolne(this) < 0 ? "?" : (Dysk.wolne(this) >> 20) + " MB") + ")" : ud == 0 ? "FULL" : "120 MB"), false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                long n = ud < 0 ? 120L << 20 : ud > 0 ? 0 : -1;
+                Dysk.prefs(DebugActivity.this).edit().putLong("udawane", n).putLong("wolne", n).commit();
+                recreate();
+            }
+        });
         przyc.addView(r1);
         przyc.addView(r2);
         przyc.addView(r3);
         przyc.addView(r4);
+        przyc.addView(r5);
         l.addView(przyc);
 
         TextView t = Ui.tekst(this, info(), 11.5f, Ui.BIALY, false);

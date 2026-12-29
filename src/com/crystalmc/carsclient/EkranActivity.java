@@ -25,14 +25,21 @@ public final class EkranActivity extends Baza {
     protected void onResume() {
         super.onResume();
         Gra.wczytaj(this);
+        zmianaGry();
+    }
+
+    /** Ekran pokazuje od razu to, co wiemy, a potem prawdziwe ustawienia z gry. */
+    @Override
+    void zmianaGry() {
         zbuduj();
         final int t0 = Gra.tryb, w0 = Gra.wysokosc, m0 = Gra.motyw, a0 = Gra.motywAuto, g0 = Gra.grafika;
+        final boolean au0 = Gra.auta, aj0 = Gra.autaJest;
         final boolean ms0 = Gra.motywy, gj0 = Gra.grafikaJest, ez0 = Gra.ekranZegarka;
         Gra.synchronizuj(this, new Runnable() {
             @Override
             public void run() {
                 if (Gra.tryb != t0 || Gra.wysokosc != w0 || Gra.motyw != m0 || Gra.motywAuto != a0 || Gra.motywy != ms0
-                        || Gra.grafika != g0 || Gra.grafikaJest != gj0 || Gra.ekranZegarka != ez0) zbuduj();
+                        || Gra.grafika != g0 || Gra.grafikaJest != gj0 || Gra.auta != au0 || Gra.autaJest != aj0 || Gra.ekranZegarka != ez0) zbuduj();
             }
         });
     }
@@ -49,10 +56,10 @@ public final class EkranActivity extends Baza {
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        kor.addView(Ui.naglowek(this, t("nav_display"), t("display_sub")));
+        kor.addView(Ui.naglowekGry(this, t("nav_display"), t("display_sub")));
 
         if (Gra.stan(this) == Gra.OFICJALNA) {
-            TextView of = Ui.tekst(this, "ℹ  " + t("official_hint"), 14, Ui.OSTRZ_TEKST, false);
+            TextView of = Ui.tekst(this, Ui.emoji("ℹ", "💡") + "  " + t("official_hint"), 14, Ui.OSTRZ_TEKST, false);
             of.setGravity(Gravity.CENTER);
             of.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
             of.setBackground(Ui.klikalny(this, Ui.ksztalt(this, Ui.OSTRZ_TLO, 14, Ui.ZLOTY, 2f), 14));
@@ -158,12 +165,14 @@ public final class EkranActivity extends Baza {
         seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         final View pig = new View(this);
         pig.setBackground(Ui.ksztalt(this, Ui.AKCENT, 11, 0, 0));
-        seg.addView(pig, new FrameLayout.LayoutParams(1, 1));   // rozmiar ustawia przesunPigulke
+        seg.addView(pig, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.LEFT));   // rozmiar ustawia przesunPigulke
         final LinearLayout rz = new LinearLayout(this);
         rz.setOrientation(LinearLayout.HORIZONTAL);
         seg.addView(rz, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final TextView[] opcje = new TextView[tryby.length];
         final TextView opis = Ui.tekst(this, TekstyGrafika.opis(Gra.grafika), 13, Ui.SZARY, false);
+        final LinearLayout auta = new LinearLayout(this);
+        wierszAut(auta, opis);
         for (int i = 0; i < tryby.length; i++) {
             final int tr = tryby[i];
             TextView o = Ui.tekst(this, TekstyGrafika.nazwa(tr), 14, Ui.SZARY, true);
@@ -179,21 +188,23 @@ public final class EkranActivity extends Baza {
                     Gra.grafika = tr;
                     przesunPigulke(pig, opcje, tryby, true);
                     opis.setText(TekstyGrafika.opis(tr));
+                    wierszAut(auta, opis);
                     Gra.wyslij(EkranActivity.this, TekstyMotyw.t(1));
                 }
             });
             opcje[i] = o;
             rz.addView(o, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
+        pigulka = new Runnable() {
+            @Override
+            public void run() {
+                przesunPigulke(pig, opcje, tryby, false);
+            }
+        };
         rz.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                v.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        przesunPigulke(pig, opcje, tryby, false);
-                    }
-                });
+                przesunPigulke(pig, opcje, tryby, false);
             }
         });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -201,10 +212,46 @@ public final class EkranActivity extends Baza {
         k.addView(seg, sp);
         opis.setPadding(Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2), 0);
         k.addView(opis);
+        k.addView(auta);
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         kp.bottomMargin = Ui.dp(this, 8);
         k.setLayoutParams(kp);
         return k;
+    }
+
+    /** Przelacznik "Wszystkie auta w miescie" - tylko przy Wydajnosci i gdy gra go zna. */
+    private void wierszAut(final LinearLayout w, final TextView opis) {
+        w.removeAllViews();
+        w.setVisibility(Gra.autaJest && Gra.grafika == 1 ? View.VISIBLE : View.GONE);
+        w.setOrientation(LinearLayout.HORIZONTAL);
+        w.setGravity(Gravity.CENTER_VERTICAL);
+        w.setPadding(Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 2), 0);
+        LinearLayout n = new LinearLayout(this);
+        n.setOrientation(LinearLayout.VERTICAL);
+        n.addView(Ui.tekst(this, TekstyGrafika.auta(0), 14, Ui.BIALY, true));
+        n.addView(Ui.tekst(this, TekstyGrafika.auta(1), 12, Ui.SZARY, false));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        np.setMarginEnd(Ui.dp(this, 10));
+        w.addView(n, np);
+        View p = Ui.przelacznik(this, Gra.auta, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Gra.auta = !Gra.auta;
+                opis.setText(TekstyGrafika.opis(Gra.grafika));
+                wierszAut(w, opis);
+                Gra.wyslij(EkranActivity.this, TekstyMotyw.t(1));
+            }
+        });
+        p.setContentDescription(TekstyGrafika.auta(0));
+        w.addView(p);
+    }
+
+    /** Obrazek zakladki robiony w tle: zaznaczenie od razu na miejscu. */
+    private Runnable pigulka;
+
+    @Override
+    protected void poUlozeniu() {
+        if (pigulka != null) pigulka.run();
     }
 
     private void przesunPigulke(View pig, TextView[] opcje, int[] tryby, boolean plynnie) {
@@ -216,8 +263,10 @@ public final class EkranActivity extends Baza {
         if (lp.width != o.getWidth() || lp.height != o.getHeight()) {
             lp.width = o.getWidth();
             lp.height = o.getHeight();
-            pig.setLayoutParams(lp);
         }
+        // rozmiar od razu, bez czekania na nastepne ukladanie (inaczej zaznaczenie znikalo na klatke po otwarciu ekranu)
+        if (pig.getWidth() != lp.width || pig.getHeight() != lp.height)
+            pig.layout(pig.getLeft(), pig.getTop(), pig.getLeft() + lp.width, pig.getTop() + lp.height);
         float x = o.getLeft();
         if (plynnie) pig.animate().translationX(x).setDuration(260).setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start();
         else pig.setTranslationX(x);
@@ -228,14 +277,20 @@ public final class EkranActivity extends Baza {
     private void wybierzMotyw() {
         // "Automatyczny" na gorze listy (tylko gdy gra go ma), potem motywy w kolejnosci numerow
         final int p = Gra.motywAuto >= 0 ? 1 : 0;
-        String[] n = new String[TekstyMotyw.ile() + p];
-        for (int i = 0; i < n.length; i++) n[i] = TekstyMotyw.nazwa(i < p ? Gra.MOTYW_AUTO : i - p);
+        final int[] numery = TekstyMotyw.lista(p == 1);
+        String[] n = new String[numery.length];
+        int z = -1;
+        for (int i = 0; i < n.length; i++) {
+            n[i] = TekstyMotyw.nazwa(numery[i]);
+            if (numery[i] == Gra.motyw) z = i;
+        }
+        final int zazn = z;
         final android.app.AlertDialog okno = new android.app.AlertDialog.Builder(this, Ui.dialog())
                 .setTitle(TekstyMotyw.t(0))
-                .setSingleChoiceItems(n, Gra.motyw == Gra.MOTYW_AUTO ? 0 : Gra.motyw + p, new android.content.DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(n, zazn, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int poz) {
-                        int nr = poz < p ? Gra.MOTYW_AUTO : poz - p;
+                        int nr = numery[poz];
                         d.dismiss();
                         if (nr == Gra.motyw) return;
                         Gra.motyw = nr;
@@ -246,7 +301,7 @@ public final class EkranActivity extends Baza {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
         // lista otwierala sie na zaznaczonym i zaslaniala "Automatyczny" nad nim
-        final int od = Math.max(0, (Gra.motyw == Gra.MOTYW_AUTO ? 0 : Gra.motyw + p) - 1);
+        final int od = Math.max(0, zazn - 1);
         if (okno.getListView() != null) okno.getListView().post(new Runnable() {
             @Override
             public void run() {

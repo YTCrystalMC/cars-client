@@ -47,7 +47,8 @@ final class Oficjalna {
     static boolean plikZapisu(String n) {
         if (n == null || n.length() == 0 || n.length() > 80 || !n.matches("[A-Za-z0-9_.\\-]+")) return false;
         return n.endsWith(".sav") || n.equals("GameSave.dat") || n.equals("backupSaveFile.dat")
-                || n.equals("UserDefaults.json") || n.equals("userProfileA.txt");
+                || n.equals("UserDefaults.json") || n.equals("userProfileA.txt")
+                || n.equals("cfal_czas.txt") || n.equals("cfal_zegar.txt");      // czas gry i zegar licznikow
     }
 
     static File plik(Context c) {
@@ -92,7 +93,7 @@ final class Oficjalna {
         }
     }
 
-    private static final String[] PRZEDROSTKI = {"", "ANMP.GloftCAHM", "ANMP.GloftC110", "ANMP.GloftC130"};
+    private static final String[] PRZEDROSTKI = {"", "ANMP.GloftCAHM", "ANMP.GloftC101", "ANMP.GloftC110", "ANMP.GloftC122", "ANMP.GloftC130"};
 
     /** gameloft_sharing.json: klucze *_GAIA_* we wszystkich formach; null = bez zmian. */
     private static byte[] kluczeWszystkie(byte[] json) {
@@ -343,6 +344,14 @@ final class Oficjalna {
         return n;
     }
 
+    /** Po bledzie, ktory uzytkownik moze naprawic sam (anulowal, brak zapisu, haslo): skrypt zostaje, kasujemy tylko wynik. */
+    static void wyczyscStatusAdb(Context c) {
+        File d = katalogAdb(c);
+        if (d == null) return;
+        new File(d, AdbKopia.STATUS).delete();
+        new File(d, AdbKopia.WYNIK + ".tmp").delete();
+    }
+
     static void sprzatnijAdb(Context c) {
         File d = katalogAdb(c);
         if (d == null) return;
@@ -372,6 +381,11 @@ final class Oficjalna {
 
     /** Czyta tar z kopii Androida; bierze apps/<pakiet>/f/<plik zapisu>; konczy przy danych zewnetrznych (ef). */
     static List<Object[]> czytajTar(InputStream in) throws Exception {
+        return czytajTar(in, Gra.PAKIET);
+    }
+
+    /** pakiet podany wprost: AdbKopia (app_process) nie moze ruszac klasy Gra - jej Handler bez Loopera = ExceptionInInitializerError. */
+    static List<Object[]> czytajTar(InputStream in, String pakiet) throws Exception {
         List<Object[]> w = new ArrayList<>();
         byte[] h = new byte[512];
         String nastepnaNazwa = null;
@@ -409,7 +423,7 @@ final class Oficjalna {
                 nazwa = nastepnaNazwa;
                 nastepnaNazwa = null;
             }
-            String przedrostek = "apps/" + Gra.PAKIET + "/";
+            String przedrostek = "apps/" + pakiet + "/";
             if (nazwa.startsWith(przedrostek + "ef/") || nazwa.startsWith(przedrostek + "obb/")) break;  // dalej juz tylko pliki gry
             String plikF = nazwa.startsWith(przedrostek + "f/") ? nazwa.substring(przedrostek.length() + 2) : null;
             if (nazwa.equals(przedrostek + "db/gameloft_sharing") && rozmiar <= 4 * 1024 * 1024) {
@@ -475,7 +489,8 @@ final class Oficjalna {
         File tmp = new File(c.getFilesDir(), PLIK_ZIP + ".tmp");
         ZipOutputStream z = new ZipOutputStream(new FileOutputStream(tmp));
         String opis = "Cars: Fast as Lightning save (copied from the official game by Cars Client)\nformat=1\nsource=" + zrodlo
-                + "\ndevice=" + Awaria.urzadzenie() + "\ndate=" + Raport.czas(System.currentTimeMillis()) + "\n";
+                + (Gra.wersja(c, Gra.P134) != null ? "\ngame=" + Gra.wersja(c, Gra.P134) : "") + "\nandroid=" + android.os.Build.VERSION.RELEASE
+                + "\ndevice=" + Awaria.urzadzenie() + (Urzadzenie.nazwaTu(c) != null ? "\ndevice_name=" + Urzadzenie.nazwaTu(c) : "") + "\ndate=" + Raport.czas(System.currentTimeMillis()) + "\n";
         z.putNextEntry(new ZipEntry("cars_save_info.txt"));
         z.write(opis.getBytes("UTF-8"));
         z.closeEntry();
@@ -493,6 +508,22 @@ final class Oficjalna {
             z.closeEntry();
         }
         z.close();
+        // te same dopisane dane co w ZIP-ie z naszej gry (poziom, paliwo, czas gry, pochodzenie); gdy sie nie uda - zostaje sam zapis
+        try {
+            java.io.RandomAccessFile r = new java.io.RandomAccessFile(tmp, "r");
+            byte[] surowy = new byte[(int) r.length()];
+            r.readFully(surowy);
+            r.close();
+            byte[] pelny = Pochodzenie.dopisz(c, surowy);
+            if (pelny != surowy) {
+                File tmp2 = new File(c.getFilesDir(), PLIK_ZIP + ".tmp2");
+                FileOutputStream o = new FileOutputStream(tmp2);
+                o.write(pelny);
+                o.close();
+                if (!tmp2.renameTo(tmp)) tmp2.delete();
+            }
+        } catch (Throwable ignored) {
+        }
         if (cel.exists()) cel.delete();
         if (!tmp.renameTo(cel)) throw new Exception("rename");
         return n;

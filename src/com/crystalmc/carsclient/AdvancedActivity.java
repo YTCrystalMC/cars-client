@@ -56,7 +56,7 @@ public final class AdvancedActivity extends Baza {
         LinearLayout kor = new LinearLayout(this);
         kor.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        kor.addView(Ui.pasek(this, t("advanced"), true, null));
+        kor.addView(Ui.pasek(this, t("advanced"), true, Ui.znaczekGry(this)));
 
         LinearLayout lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
